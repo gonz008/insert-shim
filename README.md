@@ -37,17 +37,13 @@ The same rule as your Cocoon launch bug applies: **the core must be installed in
 The APK is built by GitHub Actions, so you never need Android Studio, and Obtainium can keep it updated.
 
 1. Create a new **private** GitHub repository and upload this folder's contents (keep the `.github` folder).
-2. Make a signing key once, on any computer with Java:
+2. Make a signing key once (already done for gonz008/insert-shim). Any PKCS12 key works:
    ```
-   keytool -genkeypair -v -keystore insertshim.jks -alias insertshim -keyalg RSA -keysize 4096 -validity 36500
-   base64 -w0 insertshim.jks > insertshim.b64      # macOS: base64 -i insertshim.jks -o insertshim.b64
+   keytool -genkeypair -keystore insertshim.p12 -storetype PKCS12 -storepass insertshim -keypass insertshim -alias insertshim -keyalg EC -groupname secp256r1 -validity 36500
+   base64 -w0 insertshim.p12 > key.txt
    ```
-   Keep `insertshim.jks` and its password somewhere safe. Every update must be signed with this same key, or Android refuses to install it over the old version.
-3. In the repo: **Settings → Secrets and variables → Actions → New repository secret**, add:
-   - `KEYSTORE_BASE64` = the contents of `insertshim.b64`
-   - `KEYSTORE_PASSWORD` = the keystore password
-   - `KEY_ALIAS` = `insertshim`
-   - `KEY_PASSWORD` = the key password (the same as the keystore password unless you set another)
+   Keep the key file safe. Every update must be signed with this same key, or Android refuses to install it over the old version.
+3. In the repo: **Settings → Secrets and variables → Actions → New repository secret**. Name: `KEYSTORE_BASE64`, value: the contents of the key text file. That is the only secret needed. (If you used other passwords or an alias other than `insertshim`, also add `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.)
 4. **Actions → Build → Run workflow.** When it finishes, a release named `Insert Shim 0.1.N` holds the APK.
 
 Without the secrets, the workflow still builds a test APK (under the run's *Artifacts*) but publishes no release, because a throwaway key would block future updates.

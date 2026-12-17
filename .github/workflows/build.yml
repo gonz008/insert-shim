@@ -41,11 +41,13 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      # Only the key file itself is secret (KEYSTORE_BASE64). Its password just unlocks
+      # the file, so it can live here; optional secrets override these defaults.
       - name: Build APK
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'insertshim' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'insertshim' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'insertshim' }}
         run: |
           gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "InsertShim-$VERSION_NAME.apk"
