@@ -527,10 +527,11 @@ final class InsertView extends View {
 
     // GBA from the back, in body units: 250 x 143 (1.75:1, like the real unit). Outline like the real part:
     // a trapezoid top (flat across the middle 50%, easing into 15-degree slopes that run about 20% of the
-    // width and drop about 9% of H, then a soft turn into the side), near-vertical sides with a slight bow,
-    // and a flat bottom with rounded corners. The rounded ends are the grips (shading only). The shoulder
-    // caps (about 4.5% of H thick) cover the outer ~65% of each slope, tilted with it, wrap down to about
-    // 18% of H, and stick out a little past the outline. A 100-unit (40%) cart sits half-sunk in a slot
+    // width and drop about 9% of H, then a soft turn into the side), sides with a slight outward bow
+    // (widest 57% down), and a flat bottom with rounded corners. The rounded ends are the grips (shading
+    // only). The shoulder caps (about 4.5% of H thick) start almost where the slope begins, run along it
+    // tilted with it, wrap down to about 20% of H, and stick out a little past the outline. The power
+    // switch is on the bottom edge of the real one, out of view, so it isn't drawn. A 100-unit (40%) cart sits half-sunk in a slot
     // just behind the back edge; the face's top edge is at 57.5% of the screen height.
     private static final float GBA_BW = 250f, GBA_BH = 143f;
     private static final float GBA_BAND = 4f, GBA_CART_W = 100f, GBA_SLOT_IN = 1.4f, GBA_TOP = 0.575f;
@@ -540,44 +541,46 @@ final class InsertView extends View {
             125.00f, 0.00f, 121.85f, 0.00f, 118.70f, 0.00f, 115.55f, 0.00f, 112.40f, 0.00f, 109.25f, 0.00f, 106.10f, 0.00f, 102.95f, 0.00f,
             99.80f, 0.00f, 96.65f, 0.00f, 93.50f, 0.00f, 90.35f, 0.00f, 87.20f, 0.00f, 84.04f, 0.00f, 80.89f, 0.00f, 77.74f, 0.00f,
             74.59f, 0.00f, 71.44f, 0.00f, 68.29f, 0.00f, 67.33f, 0.01f, 66.37f, 0.04f, 65.41f, 0.09f, 64.46f, 0.17f, 63.50f, 0.26f,
-            62.55f, 0.38f, 61.60f, 0.51f, 60.65f, 0.67f, 59.71f, 0.85f, 58.77f, 1.04f, 57.83f, 1.26f, 56.90f, 1.50f, 53.79f, 2.33f,
-            50.68f, 3.17f, 47.57f, 4.00f, 44.46f, 4.83f, 41.35f, 5.67f, 38.24f, 6.50f, 35.13f, 7.33f, 32.02f, 8.17f, 28.91f, 9.00f,
-            25.80f, 9.83f, 22.69f, 10.67f, 19.58f, 11.50f, 16.47f, 12.33f, 15.60f, 12.59f, 14.75f, 12.89f, 13.92f, 13.23f, 13.10f, 13.61f,
-            12.30f, 14.03f, 11.52f, 14.50f, 10.77f, 15.00f, 10.05f, 15.54f, 9.35f, 16.11f, 8.68f, 16.72f, 8.05f, 17.36f, 7.44f, 18.03f,
-            6.87f, 18.73f, 6.34f, 19.46f, 5.84f, 20.22f, 5.39f, 20.99f, 4.97f, 21.79f, 4.59f, 22.61f, 4.26f, 23.45f, 3.96f, 24.31f,
-            3.71f, 25.18f, 3.51f, 26.05f, 3.34f, 26.94f, 3.23f, 27.84f, 3.13f, 28.74f, 3.04f, 29.64f, 2.95f, 30.55f, 2.86f, 31.45f,
-            2.77f, 32.35f, 2.68f, 33.26f, 2.60f, 34.16f, 2.51f, 35.06f, 2.43f, 35.97f, 2.35f, 36.87f, 2.27f, 37.77f, 2.19f, 38.68f,
-            2.11f, 39.58f, 2.04f, 40.48f, 1.96f, 41.39f, 1.89f, 42.29f, 1.82f, 43.20f, 1.75f, 44.10f, 1.68f, 45.01f, 1.61f, 45.91f,
-            1.54f, 46.82f, 1.48f, 47.72f, 1.41f, 48.63f, 1.35f, 49.53f, 1.29f, 50.44f, 1.23f, 51.34f, 1.17f, 52.25f, 1.12f, 53.15f,
-            1.06f, 54.06f, 1.01f, 54.96f, 0.96f, 55.87f, 0.91f, 56.78f, 0.86f, 57.68f, 0.81f, 58.59f, 0.76f, 59.49f, 0.72f, 60.40f,
-            0.67f, 61.31f, 0.63f, 62.21f, 0.59f, 63.12f, 0.55f, 64.03f, 0.51f, 64.93f, 0.47f, 65.84f, 0.44f, 66.75f, 0.40f, 67.65f,
-            0.37f, 68.56f, 0.34f, 69.47f, 0.31f, 70.37f, 0.28f, 71.28f, 0.25f, 72.19f, 0.23f, 73.09f, 0.20f, 74.00f, 0.18f, 74.91f,
-            0.16f, 75.81f, 0.14f, 76.72f, 0.12f, 77.63f, 0.10f, 78.54f, 0.08f, 79.44f, 0.07f, 80.35f, 0.06f, 81.26f, 0.04f, 82.16f,
-            0.03f, 83.07f, 0.03f, 83.98f, 0.02f, 84.89f, 0.01f, 85.79f, 0.01f, 86.70f, 0.00f, 87.61f, 0.00f, 88.51f, 0.00f, 89.42f,
-            0.00f, 90.33f, 0.00f, 91.24f, 0.01f, 92.14f, 0.01f, 93.05f, 0.02f, 93.96f, 0.03f, 94.87f, 0.03f, 95.77f, 0.04f, 96.68f,
-            0.06f, 97.59f, 0.07f, 98.49f, 0.08f, 99.40f, 0.10f, 100.31f, 0.12f, 101.22f, 0.14f, 102.12f, 0.16f, 103.03f, 0.18f, 103.94f,
-            0.20f, 104.84f, 0.23f, 105.75f, 0.25f, 106.66f, 0.28f, 107.57f, 0.31f, 108.47f, 0.34f, 109.38f, 0.37f, 110.29f, 0.40f, 111.19f,
-            0.44f, 112.10f, 0.47f, 113.01f, 0.51f, 113.91f, 0.55f, 114.82f, 0.59f, 115.72f, 0.63f, 116.63f, 0.67f, 117.54f, 0.72f, 118.44f,
-            0.76f, 119.35f, 0.81f, 120.26f, 0.87f, 121.16f, 0.97f, 122.07f, 1.11f, 122.97f, 1.27f, 123.87f, 1.47f, 124.76f, 1.71f, 125.64f,
-            1.98f, 126.51f, 2.28f, 127.37f, 2.61f, 128.21f, 2.98f, 129.05f, 3.38f, 129.87f, 3.80f, 130.67f, 4.26f, 131.46f, 4.75f, 132.23f,
-            5.27f, 132.98f, 5.81f, 133.71f, 6.38f, 134.42f, 6.98f, 135.11f, 7.61f, 135.77f, 8.25f, 136.41f, 8.93f, 137.02f, 9.62f, 137.61f,
-            10.34f, 138.17f, 11.08f, 138.71f, 11.84f, 139.21f, 12.61f, 139.69f, 13.41f, 140.14f, 14.22f, 140.55f, 15.04f, 140.94f, 15.88f, 141.29f,
-            16.73f, 141.61f, 17.60f, 141.90f, 18.47f, 142.16f, 19.36f, 142.38f, 20.25f, 142.57f, 21.14f, 142.72f, 22.05f, 142.84f, 22.95f, 142.93f,
-            23.86f, 142.98f, 24.77f, 143.00f, 125.00f, 143.00f
+            62.55f, 0.38f, 61.60f, 0.51f, 60.65f, 0.67f, 59.71f, 0.85f, 58.77f, 1.04f, 57.83f, 1.26f, 56.90f, 1.50f, 53.91f, 2.30f,
+            50.92f, 3.10f, 47.92f, 3.91f, 44.93f, 4.71f, 41.94f, 5.51f, 38.94f, 6.31f, 35.95f, 7.11f, 32.96f, 7.92f, 29.96f, 8.72f,
+            26.97f, 9.52f, 23.98f, 10.32f, 20.98f, 11.12f, 17.99f, 11.93f, 17.10f, 12.19f, 16.22f, 12.50f, 15.37f, 12.85f, 14.53f, 13.25f,
+            13.71f, 13.69f, 12.92f, 14.17f, 12.15f, 14.69f, 11.41f, 15.25f, 10.70f, 15.85f, 10.02f, 16.48f, 9.38f, 17.15f, 8.77f, 17.85f,
+            8.20f, 18.58f, 7.66f, 19.34f, 7.17f, 20.13f, 6.72f, 20.94f, 6.30f, 21.77f, 5.94f, 22.62f, 5.61f, 23.49f, 5.34f, 24.38f,
+            5.11f, 25.28f, 4.92f, 26.19f, 4.77f, 27.08f, 4.61f, 27.97f, 4.46f, 28.87f, 4.31f, 29.76f, 4.17f, 30.66f, 4.02f, 31.55f,
+            3.88f, 32.45f, 3.74f, 33.35f, 3.61f, 34.24f, 3.47f, 35.14f, 3.34f, 36.04f, 3.21f, 36.93f, 3.09f, 37.83f, 2.96f, 38.73f,
+            2.84f, 39.63f, 2.72f, 40.53f, 2.61f, 41.43f, 2.49f, 42.33f, 2.38f, 43.23f, 2.27f, 44.13f, 2.17f, 45.03f, 2.06f, 45.93f,
+            1.96f, 46.83f, 1.86f, 47.73f, 1.77f, 48.63f, 1.68f, 49.53f, 1.58f, 50.44f, 1.50f, 51.34f, 1.41f, 52.24f, 1.33f, 53.15f,
+            1.25f, 54.05f, 1.17f, 54.95f, 1.09f, 55.86f, 1.02f, 56.76f, 0.95f, 57.66f, 0.88f, 58.57f, 0.82f, 59.47f, 0.75f, 60.38f,
+            0.69f, 61.28f, 0.63f, 62.19f, 0.58f, 63.09f, 0.53f, 64.00f, 0.48f, 64.90f, 0.43f, 65.81f, 0.38f, 66.71f, 0.34f, 67.62f,
+            0.30f, 68.53f, 0.26f, 69.43f, 0.23f, 70.34f, 0.19f, 71.24f, 0.16f, 72.15f, 0.14f, 73.06f, 0.11f, 73.96f, 0.09f, 74.87f,
+            0.07f, 75.78f, 0.05f, 76.68f, 0.04f, 77.59f, 0.02f, 78.50f, 0.01f, 79.40f, 0.01f, 80.31f, 0.00f, 81.22f, 0.00f, 82.12f,
+            0.00f, 83.03f, 0.00f, 83.94f, 0.01f, 84.84f, 0.02f, 85.75f, 0.03f, 86.66f, 0.04f, 87.56f, 0.06f, 88.47f, 0.07f, 89.38f,
+            0.09f, 90.28f, 0.12f, 91.19f, 0.14f, 92.10f, 0.17f, 93.00f, 0.20f, 93.91f, 0.24f, 94.82f, 0.27f, 95.72f, 0.31f, 96.63f,
+            0.35f, 97.53f, 0.39f, 98.44f, 0.44f, 99.35f, 0.49f, 100.25f, 0.54f, 101.16f, 0.59f, 102.06f, 0.65f, 102.97f, 0.71f, 103.87f,
+            0.77f, 104.78f, 0.83f, 105.68f, 0.90f, 106.59f, 0.97f, 107.49f, 1.04f, 108.39f, 1.11f, 109.30f, 1.19f, 110.20f, 1.27f, 111.10f,
+            1.35f, 112.01f, 1.44f, 112.91f, 1.52f, 113.81f, 1.61f, 114.72f, 1.70f, 115.62f, 1.80f, 116.52f, 1.89f, 117.42f, 1.99f, 118.32f,
+            2.09f, 119.22f, 2.20f, 120.12f, 2.31f, 121.02f, 2.41f, 121.92f, 2.54f, 122.83f, 2.71f, 123.73f, 2.90f, 124.62f, 3.14f, 125.51f,
+            3.40f, 126.38f, 3.70f, 127.25f, 4.03f, 128.10f, 4.39f, 128.94f, 4.79f, 129.77f, 5.21f, 130.58f, 5.67f, 131.37f, 6.16f, 132.15f,
+            6.67f, 132.90f, 7.22f, 133.64f, 7.79f, 134.35f, 8.39f, 135.04f, 9.01f, 135.71f, 9.66f, 136.36f, 10.33f, 136.97f, 11.03f, 137.57f,
+            11.75f, 138.13f, 12.49f, 138.67f, 13.25f, 139.18f, 14.03f, 139.66f, 14.82f, 140.11f, 15.64f, 140.53f, 16.46f, 140.92f, 17.31f, 141.28f,
+            18.16f, 141.60f, 19.03f, 141.89f, 19.91f, 142.15f, 20.79f, 142.37f, 21.69f, 142.57f, 22.59f, 142.72f, 23.50f, 142.84f, 24.41f, 142.93f,
+            25.32f, 142.98f, 26.24f, 143.00f, 125.00f, 143.00f
     };
 
     private static final float[] GBA_SEAM = {
-            41.76f, 7.19f, 38.84f, 8.74f, 35.92f, 10.28f, 32.93f, 11.55f, 29.82f, 12.38f, 26.71f, 13.21f, 23.60f, 14.05f, 20.49f, 14.88f,
-            17.39f, 15.71f, 16.68f, 15.92f, 15.99f, 16.16f, 15.32f, 16.44f, 14.66f, 16.74f, 14.02f, 17.08f, 13.39f, 17.46f, 12.79f, 17.86f,
-            12.20f, 18.29f, 11.64f, 18.76f, 11.10f, 19.25f, 10.59f, 19.76f, 10.10f, 20.30f, 9.64f, 20.87f, 9.21f, 21.46f, 8.47f, 21.85f,
-            7.70f, 22.28f, 6.94f, 22.76f, 6.20f, 23.31f
+            54.32f, 3.82f, 51.48f, 5.21f, 48.64f, 6.59f, 45.81f, 7.97f, 42.84f, 8.89f, 39.85f, 9.69f, 36.86f, 10.49f, 33.86f, 11.30f,
+            30.87f, 12.10f, 27.88f, 12.90f, 24.88f, 13.70f, 21.89f, 14.51f, 18.92f, 15.30f, 18.18f, 15.52f, 17.47f, 15.77f, 16.78f, 16.05f,
+            16.11f, 16.37f, 15.45f, 16.73f, 14.81f, 17.12f, 14.19f, 17.54f, 13.59f, 17.99f, 13.02f, 18.47f, 12.48f, 18.98f, 11.96f, 19.52f,
+            11.47f, 20.08f, 11.01f, 20.67f, 10.58f, 21.28f, 10.18f, 21.91f, 9.55f, 22.43f, 8.89f, 22.96f, 8.24f, 23.54f, 7.62f, 24.18f,
+            7.02f, 24.86f
     };
 
     private static final float[] GBA_OUTER = {
-            41.00f, 4.36f, 37.73f, 4.58f, 34.45f, 4.80f, 31.25f, 5.27f, 28.14f, 6.10f, 25.02f, 6.94f, 21.91f, 7.77f, 18.80f, 8.60f,
-            15.68f, 9.44f, 14.68f, 9.73f, 13.69f, 10.08f, 12.71f, 10.48f, 11.76f, 10.93f, 10.83f, 11.42f, 9.92f, 11.96f, 9.05f, 12.54f,
-            8.20f, 13.17f, 7.39f, 13.84f, 6.61f, 14.55f, 5.86f, 15.30f, 5.16f, 16.08f, 4.50f, 16.90f, 3.87f, 17.75f, 3.59f, 18.81f,
-            3.40f, 19.89f, 3.28f, 20.96f, 3.21f, 22.02f
+            53.56f, 1.00f, 50.43f, 1.30f, 47.31f, 1.61f, 44.18f, 1.91f, 41.16f, 2.61f, 38.17f, 3.41f, 35.17f, 4.22f, 32.18f, 5.02f,
+            29.19f, 5.82f, 26.19f, 6.62f, 23.20f, 7.42f, 20.21f, 8.23f, 17.20f, 9.03f, 16.17f, 9.34f, 15.15f, 9.70f, 14.15f, 10.11f,
+            13.17f, 10.57f, 12.22f, 11.09f, 11.29f, 11.65f, 10.40f, 12.26f, 9.54f, 12.91f, 8.71f, 13.61f, 7.92f, 14.35f, 7.17f, 15.13f,
+            6.45f, 15.94f, 5.79f, 16.80f, 5.16f, 17.68f, 4.59f, 18.60f, 4.28f, 19.66f, 4.09f, 20.75f, 3.96f, 21.83f, 3.90f, 22.91f,
+            3.90f, 23.97f
     };
 
     private Bitmap gbaBody;
@@ -743,10 +746,10 @@ final class InsertView extends View {
             c.drawLine(lx0 + 2f * u, ly + 0.45f * u, lx1 - 2f * u, ly + 0.45f * u, stroke);
         }
 
-        // snug slot, link port and power switch: real openings in the plastic
+        // snug slot and link port: real openings in the plastic
         float ys = y0 - GBA_SLOT_IN * u;
         gbaOpening(c, cx - cw / 2f - 0.8f * u, ys - 1.6f * u, cx + cw / 2f + 0.8f * u, ys + 0.5f * u, 0.6f * u);
-        float px0 = cx + cw / 2f + 4.5f * u, px1 = cx + cw / 2f + 17f * u;
+        float px0 = cx + cw / 2f + 3f * u, px1 = cx + cw / 2f + 15f * u;
         gbaOpening(c, px0, y0 - 2.4f * u, px1, y0 + 1.6f * u, u);
         rect.set(px0 + 2.2f * u, y0 - 1.2f * u, px1 - 2.2f * u, y0 + 0.2f * u);
         paint.setShader(new LinearGradient(0, y0 - 1.2f * u, 0, y0 + 0.2f * u, 0xFF4D4D5C, 0xFF292933, Shader.TileMode.CLAMP));
@@ -757,18 +760,6 @@ final class InsertView extends View {
             float pxi = px0 + 3.4f * u + i * 1.6f * u;
             c.drawRect(pxi, y0 - 0.9f * u, pxi + 0.7f * u, y0 - 0.3f * u, paint);
         }
-        float sx0 = x0 + 62f * u, sx1 = x0 + 73.5f * u, kx = sx0 + 3.6f * u;
-        gbaOpening(c, sx0, y0 - 2f * u, sx1, y0 + 1.4f * u, u);
-        rect.set(kx - 1.4f * u, y0 - 1.6f * u, kx + 3.4f * u, y0 + 1.2f * u);
-        paint.setColor(0x73000000); // the knob's shadow in the slot
-        c.drawRoundRect(rect, 0.7f * u, 0.7f * u, paint);
-        rect.set(kx - 2.2f * u, y0 - 3f * u, kx + 2.2f * u, y0 + u);
-        paint.setShader(new LinearGradient(0, y0 - 3f * u, 0, y0 + u, 0xFFDADAE2, 0xFF7C7C8A, Shader.TileMode.CLAMP));
-        c.drawRoundRect(rect, 0.7f * u, 0.7f * u, paint);
-        paint.setShader(null);
-        stroke.setColor(0x8CFFFFFF);
-        stroke.setStrokeWidth(0.4f * u);
-        c.drawLine(kx - 1.6f * u, y0 - 2.7f * u, kx + 1.6f * u, y0 - 2.7f * u, stroke);
 
         // shoulder caps: separate grey parts sitting on the top edge, a soft shadow under each
         float[][] cp = gbaCapPoints();
