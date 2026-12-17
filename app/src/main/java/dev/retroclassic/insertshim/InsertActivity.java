@@ -1,7 +1,6 @@
 package dev.retroclassic.insertshim;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -28,9 +27,9 @@ public class InsertActivity extends Activity implements InsertView.Listener {
             return;
         }
 
-        Bitmap art = ArtFinder.find(game.path, game.artPath, 220);
+        ArtFinder.Art art = ArtFinder.find(game.path, game.artPath, 220);
         sounds = new InsertSounds();
-        view = new InsertView(this, ShimLogic.styleFor(game.platform), game.title, art, this);
+        view = new InsertView(this, ShimLogic.styleFor(game.platform), game.title, art.picture, art.logo, this);
         setContentView(view);
         hideSystemBars();
         view.begin();
