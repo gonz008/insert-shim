@@ -13,6 +13,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * Opening the app from the launcher shows setup status and previews.
@@ -21,6 +22,7 @@ import android.widget.TextView;
  */
 public class MainActivity extends Activity {
     private TextView status;
+    private Boolean rootOk; // null until tested
 
     private static final String[][] PREVIEWS = {
             {"nes", "NES"}, {"snes", "SNES"}, {"gb", "Game Boy"}, {"gbc", "Game Boy Color"},
@@ -78,6 +80,19 @@ public class MainActivity extends Activity {
         });
         col.addView(grant);
 
+        Button root = new Button(this);
+        root.setText("Allow root (closes RetroArch between games)");
+        root.setOnClickListener(v -> new Thread(() -> {
+            boolean ok = AppCloser.run("id");
+            runOnUiThread(() -> {
+                rootOk = ok;
+                Toast.makeText(this, ok ? "Root allowed. RetroArch will be closed before each new game."
+                        : "Root wasn't granted. Allow Insert Shim in Magisk, then try again.", Toast.LENGTH_LONG).show();
+                refreshStatus();
+            });
+        }).start());
+        col.addView(root);
+
         TextView previewHeading = new TextView(this);
         previewHeading.setText("Preview the animation");
         previewHeading.setTextColor(Color.WHITE);
@@ -108,6 +123,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
         if (status == null) return;
         PackageManager pm = getPackageManager();
         String ra = Launcher.installedRetroArch(pm);
@@ -115,6 +134,7 @@ public class MainActivity extends Activity {
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "NOT granted (box art and DuckStation hand-off need it)").append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
+        s.append("Root: ").append(rootOk == null ? "not tested yet" : (rootOk ? "allowed" : "not allowed")).append('\n');
         s.append("PICO-8 wrapper: ").append(Launcher.isInstalled(pm, Launcher.PICO8_PACKAGE) ? "installed" : "not found").append('\n');
         s.append("\nIn Cocoon: Settings > Library & data > Platforms > Custom players, press Y, "
                 + "pick the system and Insert Shim, and send the game as a path.");

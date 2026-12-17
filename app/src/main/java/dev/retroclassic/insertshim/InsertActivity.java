@@ -14,7 +14,8 @@ public class InsertActivity extends Activity implements InsertView.Listener {
     private GameRequest game;
     private InsertView view;
     private InsertSounds sounds;
-    private boolean done;
+    private boolean done, cancelled;
+    private AppCloser closer;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -25,6 +26,12 @@ public class InsertActivity extends Activity implements InsertView.Listener {
             Toast.makeText(this, "Insert Shim: no game was received.", Toast.LENGTH_LONG).show();
             finish();
             return;
+        }
+
+        // Close the emulator's previous session while the animation plays.
+        if (!game.preview) {
+            String pkg = Launcher.packageFor(getPackageManager(), game.target);
+            if (pkg != null) closer = new AppCloser(pkg);
         }
 
         ArtFinder.Art art = ArtFinder.find(game.path, game.artPath, 220);
@@ -59,6 +66,7 @@ public class InsertActivity extends Activity implements InsertView.Listener {
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BACK:
                 done = true;
+                cancelled = true;
                 finish();
                 return true;
             default:
@@ -85,6 +93,12 @@ public class InsertActivity extends Activity implements InsertView.Listener {
     @Override public void onFinished() {
         if (done) return;
         done = true;
+        if (closer != null) closer.whenDone(this::launchAndFinish);
+        else launchAndFinish();
+    }
+
+    private void launchAndFinish() {
+        if (cancelled || isFinishing() || isDestroyed()) return;
         if (!game.preview) {
             try {
                 Launcher.start(this, game);
