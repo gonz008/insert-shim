@@ -22,17 +22,23 @@ final class Identify {
                 String rom = watch.romSince(t0 - 150, 0); // opened by the emulator itself
                 if (rom != null) {
                     r.rom = rom;
+                    Diag.log("identified (emulator opened it) after " + (SystemClock.uptimeMillis() - t0) + " ms: " + rom);
                     return r;
                 }
                 if (SystemClock.uptimeMillis() >= deadline) break;
                 SystemClock.sleep(25);
             }
             r.rom = watch.romSince(t0 - 150, LOOK_BACK_MS);
-            if (r.rom != null) return r;
+            if (r.rom != null) {
+                Diag.log("identified (opened just before launch): " + r.rom);
+                return r;
+            }
+            Diag.log("no ROM open seen within " + WAIT_MS + " ms");
         }
         // No ROM seen: at least find the system from the core RetroArch loaded.
         String out = Root.run("grep -m1 -o '/[^ ]*_libretro_android\\.so' /proc/" + pid + "/maps 2>/dev/null", 1500);
         if (out != null && out.trim().endsWith(".so")) r.core = out.trim();
+        Diag.log("core: " + (r.core != null ? r.core : "none") + " after " + (SystemClock.uptimeMillis() - t0) + " ms");
         return r;
     }
 }

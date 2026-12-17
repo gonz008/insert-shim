@@ -45,6 +45,8 @@ public class WatchService extends AccessibilityService {
         super.onServiceConnected();
         running = true;
         stopping = false;
+        Diag.init(this);
+        Diag.log("watcher started");
         romWatch = new RomWatch();
         romWatch.start();
         Thread t = new Thread(this::logLoop, "InsertShimWatch");
@@ -58,12 +60,13 @@ public class WatchService extends AccessibilityService {
             try {
                 p = Root.start("exec logcat -b main,system,events -v brief -T 1 -s ActivityManager:I am_proc_start:I");
                 logcat = p;
+                Diag.log("log reader started");
                 BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
                 in.readLine(); // -T 1 replays one old line: ignore it
                 String line;
                 while (!stopping && (line = in.readLine()) != null) handle(line);
-            } catch (Exception ignored) {
-                // no root, or logcat ended: retry below
+            } catch (Exception e) {
+                Diag.log("log reader failed: " + e);
             } finally {
                 if (p != null) p.destroy();
             }
@@ -87,10 +90,14 @@ public class WatchService extends AccessibilityService {
         }
         if (pid == lastPid) return; // both logs report the same start
         lastPid = pid;
+        Diag.log("emulator start: " + pkg + " pid " + pid);
         long t0 = SystemClock.uptimeMillis();
         main.post(() -> {
             // The old "custom player" setup already played the animation for this launch.
-            if (Session.launchedWithin(this, 6000)) return;
+            if (Session.launchedWithin(this, 6000)) {
+                Diag.log("skipped: old player setup already animated this launch");
+                return;
+            }
             if (current != null) current.end();
             current = new LaunchCover(this, romWatch, pkg, pid, t0);
             current.start();
@@ -114,7 +121,10 @@ public class WatchService extends AccessibilityService {
         if (romWatch != null) romWatch.stop();
         main.post(() -> {
             // The old "custom player" setup already played the animation for this launch.
-            if (Session.launchedWithin(this, 6000)) return;
+            if (Session.launchedWithin(this, 6000)) {
+                Diag.log("skipped: old player setup already animated this launch");
+                return;
+            }
             if (current != null) current.end();
             current = null;
         });

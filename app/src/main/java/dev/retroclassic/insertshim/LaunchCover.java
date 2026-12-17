@@ -92,6 +92,8 @@ final class LaunchCover implements InsertView.Listener {
             return;
         }
         platform = plat;
+        Diag.log("animation: system " + plat + ", title '" + title + "', art " + (art.picture != null ? "yes" : "no")
+                + (art.logo != null ? " + logo" : "") + ", " + (SystemClock.uptimeMillis() - t0) + " ms after start");
         sounds = new InsertSounds();
         anim = new InsertView(context, ShimLogic.styleFor(plat), title, art.picture, art.logo, this);
         anim.setHoldAfterInsert(true);

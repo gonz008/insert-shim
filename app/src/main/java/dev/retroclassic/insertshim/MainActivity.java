@@ -21,6 +21,7 @@ import android.widget.Toast;
  */
 public class MainActivity extends Activity {
     private TextView status;
+    private TextView log;
 
     private static final String[][] PREVIEWS = {
             {"nes", "NES"}, {"snes", "SNES"}, {"gb", "Game Boy"}, {"gbc", "Game Boy Color"},
@@ -79,6 +80,24 @@ public class MainActivity extends Activity {
         off.setText("Turn off");
         off.setOnClickListener(v -> runSetup(false));
         col.addView(off);
+
+        TextView logHeading = new TextView(this);
+        logHeading.setText("Detection log (newest at the bottom)");
+        logHeading.setTextColor(Color.WHITE);
+        logHeading.setTextSize(18);
+        logHeading.setPadding(0, pad, 0, pad / 3);
+        col.addView(logHeading);
+
+        log = new TextView(this);
+        log.setTextColor(0xFFB8E0B8);
+        log.setTextSize(11);
+        log.setTypeface(android.graphics.Typeface.MONOSPACE);
+        col.addView(log);
+
+        Button refresh = new Button(this);
+        refresh.setText("Refresh log");
+        refresh.setOnClickListener(v -> refreshStatus());
+        col.addView(refresh);
 
         TextView previewHeading = new TextView(this);
         previewHeading.setText("Preview the animation");
@@ -161,5 +180,6 @@ public class MainActivity extends Activity {
                 + "(for example RetroArch · Snes9x for SNES). Insert Shim plays the animation by itself "
                 + "whenever RetroArch starts a game. Returning to a running game skips it.");
         status.setText(s);
+        if (log != null) log.setText(Diag.tail(this, 30));
     }
 }
