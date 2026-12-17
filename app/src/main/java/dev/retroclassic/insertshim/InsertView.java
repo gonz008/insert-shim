@@ -191,11 +191,26 @@ final class InsertView extends View {
             float finalTop = ys - mh / 2f;
             float tp = t >= tFlipEnd ? lerp(top, finalTop, pIns * pIns * pIns) : top;
             drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
+            // contact shadow on the body around the slot, so the cart sinks in rather than sitting on top
+            float near = Math.max(0f, Math.min(1f, (tp + mh - (ys - 12f * u)) / (12f * u)));
+            float sa = near * (0.65f + 0.35f * (t >= tFlipEnd ? pIns : 0f));
+            if (sa > 0.01f) {
+                float ry = 6f * u, rx = mw / 2f + 5f * u;
+                canvas.save();
+                canvas.translate(cx + u, slotY + 0.8f * u);
+                canvas.scale(rx / ry, 1f);
+                paint.setShader(new RadialGradient(0, 0, ry,
+                        new int[]{((int) (140 * sa)) << 24, ((int) (102 * sa)) << 24, 0},
+                        new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawCircle(0, 0, ry, paint);
+                paint.setShader(null);
+                canvas.restore();
+            }
             canvas.save();
             canvas.clipRect(0, 0, w, ys);
             // the plate's thin top face, lit from above
             rect.set(cx - mw / 2f + 0.4f * u, tp - 1.3f * u, cx + mw / 2f - 0.4f * u, tp + 2f * u);
-            paint.setColor(0xFFB4B4BC);
+            paint.setColor(0xFFD2D2D9);
             canvas.drawRoundRect(rect, 1.6f * u, 1.6f * u, paint);
             cartRect.set(cx - mw / 2f, tp, cx + mw / 2f, tp + mh);
             drawCart(canvas, cartRect, false);
@@ -516,9 +531,11 @@ final class InsertView extends View {
     // 69% of the screen height, so only its top ~70% shows.
     private static final float GBA_BW = 250f, GBA_BH = 100f, GBA_R = 50f, GBA_KE = 0.60f, GBA_SAG = 2.5f;
     private static final float GBA_BAND = 4f, GBA_CART_W = 100f, GBA_SLOT_IN = 1.4f, GBA_TOP = 0.69f;
-    // left grip egg, units from the left end: start point, then 4 cubic segments (mirrored for the right)
-    private static final float[] GBA_EGG = {21, 9, 46, 11, 70, 36, 70, 60, 70, 86, 58, 110, 38, 111,
-            8, 112, -14, 90, -14, 62, -14, 30, 2, 7, 21, 9};
+    // left grip oval, units from the left end: start point, then 4 cubic segments (mirrored for the right).
+    // Taller than wide, narrow at the top under the shoulder, widest 60% down, kept ~4 units inside the
+    // outline so the shell's rim wraps around it.
+    private static final float[] GBA_EGG = {32, 12, 42, 11, 72, 34, 72, 60, 72, 82, 56, 93, 38, 93,
+            22, 93, 8, 80, 5, 60, 5, 34, 22, 11, 32, 12};
     private Bitmap gbaBody;
 
     /** Pixels per GBA body unit: the body fills 92% of the width or 43% of the height, whichever is less. */
@@ -542,7 +559,7 @@ final class InsertView extends View {
         p.close();
     }
 
-    /** A grip egg into `p`; its outer half lies beyond the body, so the outline becomes its outer edge. */
+    /** A grip oval into `p`. */
     private void gbaEgg(Path p, float x0, float y0, float u, int side, float dx, float dy) {
         float[] e = GBA_EGG;
         p.reset();
@@ -586,9 +603,11 @@ final class InsertView extends View {
         float x0 = cx - GBA_BW * u / 2f;
         int ctop = style.consoleTop, cbot = style.consoleBottom;
         // top surface, seen from slightly above: a lit crescent along the top edge
+        paint.setDither(true);
         gbaOutline(path, x0, y0, u, -GBA_BAND * u);
-        paint.setShader(new LinearGradient(0, y0 - GBA_BAND * u, 0, y0 + 2f * u,
-                blend(ctop, 0xFFFFFFFF, 0.30f), blend(ctop, 0xFFFFFFFF, 0.12f), Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, y0 - GBA_BAND * u, 0, y0,
+                new int[]{blend(ctop, 0xFFFFFFFF, 0.42f), blend(ctop, 0xFFFFFFFF, 0.12f), blend(ctop, 0xFF000000, 0.22f)},
+                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         c.drawPath(path, paint);
         // the recessed centre panel is the face's base: a little darker and flat
         gbaOutline(path, x0, y0, u, 0f);
@@ -598,25 +617,32 @@ final class InsertView extends View {
         paint.setShader(null);
         c.save();
         c.clipPath(path);
-        // each grip throws a soft shadow onto the panel at its inner edge
-        paint.setMaskFilter(new BlurMaskFilter(12f * u, BlurMaskFilter.Blur.NORMAL));
-        paint.setColor(0x6B000000);
+        // each grip sits in a soft contact shadow, plus one cast down and to the right (light from the upper left)
+        paint.setMaskFilter(new BlurMaskFilter(10f * u, BlurMaskFilter.Blur.NORMAL));
         for (int side = -1; side <= 1; side += 2) {
-            gbaEgg(path2, x0, y0, u, side, -side * 3.5f * u, 1.5f * u);
+            gbaEgg(path2, x0, y0, u, side, 0f, 0f);
+            paint.setColor(0x4D000000);
+            c.drawPath(path2, paint);
+            gbaEgg(path2, x0, y0, u, side, 3f * u, 2.5f * u);
+            paint.setColor(0x47000000);
             c.drawPath(path2, paint);
         }
-        // grips: lighter hills, lit on the outer upper area, fading toward the panel; soft edges, no lines
+        // grips: lighter hills, both lit from the upper left, fading toward the panel; soft edges, no lines
         paint.setMaskFilter(new BlurMaskFilter(5.5f * u, BlurMaskFilter.Blur.NORMAL));
         for (int side = -1; side <= 1; side += 2) {
-            float hx = gx(x0, u, side, 24f), hy = y0 + 30f * u;
+            float hx = x0 + (side < 0 ? 22f : 196f) * u, hy = y0 + 32f * u;
             gbaEgg(path2, x0, y0, u, side, 0f, 0f);
-            paint.setShader(new RadialGradient(hx - side * 2f * u, hy + 4f * u, 56f * u,
+            paint.setShader(new RadialGradient(hx + 5f * u, hy + 7f * u, 56f * u,
                     new int[]{blend(ctop, 0xFFFFFFFF, 0.26f), blend(ctop, 0xFFFFFFFF, 0.06f), blend(ctop, 0xFF000000, 0.04f)},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
             c.drawPath(path2, paint);
         }
-        paint.setShader(null);
         paint.setMaskFilter(null);
+        // one light from the upper left: the whole shell a touch brighter on the left, darker on the right
+        paint.setShader(new LinearGradient(x0, 0, x0 + GBA_BW * u, 0,
+                new int[]{0x0FFFFFFF, 0x00FFFFFF, 0x14000000}, null, Shader.TileMode.CLAMP));
+        c.drawPath(path, paint);
+        paint.setShader(null);
         // the shell rolls away at the very edge
         stroke.setColor(0x33000000);
         stroke.setStrokeWidth(4.5f * u);
@@ -685,10 +711,10 @@ final class InsertView extends View {
             float ly = ky0 + 2.3f * u + i * 2.3f * u;
             c.drawRect(kx0 + 2.6f * u, ly, kx0 + (2.6f + lines[i]) * u, ly + 0.7f * u, paint);
         }
-        gbaScrew(c, cx - 50f * u, y0 + 14f * u, 0.85f * u);
-        gbaScrew(c, cx + 50f * u, y0 + 14f * u, 0.85f * u);
-        gbaScrew(c, cx - 38f * u, y0 + 54f * u, 0.85f * u);
-        gbaScrew(c, cx + 38f * u, y0 + 54f * u, 0.85f * u);
+        gbaScrew(c, cx - 44f * u, y0 + 14f * u, 0.85f * u);
+        gbaScrew(c, cx + 44f * u, y0 + 14f * u, 0.85f * u);
+        gbaScrew(c, cx - 44f * u, y0 + 54f * u, 0.85f * u);
+        gbaScrew(c, cx + 44f * u, y0 + 54f * u, 0.85f * u);
         // top edge of the battery door at the bottom of the view
         float bx0 = cx - 57f * u, bx1 = cx + 57f * u, by0 = y0 + 66f * u, br = 3f * u;
         for (int pass = 0; pass < 2; pass++) {
