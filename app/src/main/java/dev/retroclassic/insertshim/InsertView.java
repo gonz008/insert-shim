@@ -186,7 +186,7 @@ final class InsertView extends View {
             // GBA from the back: the cart goes straight down into the open bay, label facing us, and stays in view.
             float m = h * GBA_DH / GBA_H;
             float bayBottom = slotY + GBA_BAY_D * m;
-            float finalTop = slotY + (GBA_BAY_D + 1.9f) * m - mh; // its bottom edge tucks under the lip
+            float finalTop = slotY - GBA_STICK_OUT * m; // its bottom edge tucks just under the lip
             float tp = t >= tFlipEnd ? lerp(top, finalTop, pIns * pIns * pIns) : top;
             drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
             canvas.save();
@@ -439,9 +439,9 @@ final class InsertView extends View {
             }
             case ShimLogic.Style.GBA: {
                 // Seen from the back: on the real unit the cart's label faces this way, so it goes in as you see it.
-                // Sizes are mm of the real 144.5 x 82 mm body (m = px per mm); the bottom runs off the screen.
+                // Sizes are mm of the real 144.5 x 82 mm body (m = px per mm); the lower part runs off the screen.
                 float dh = h * GBA_DH, m = dh / GBA_H, dw = GBA_W * m;
-                float x0 = cx - dw / 2f, x1 = cx + dw / 2f, y0 = slotY, y1 = y0 + dh;
+                float x0 = cx - dw / 2f, x1 = cx + dw / 2f, y0 = slotY;
                 // grey L/R buttons wrapping the top corners, behind the body
                 for (int sx = -1; sx <= 1; sx += 2) {
                     gbaShoulder(x0, y0, x1, m, sx);
@@ -456,25 +456,16 @@ final class InsertView extends View {
                 gbaOutline(x0, y0 + 2f * m, m, 0f);
                 paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.40f));
                 c.drawPath(path, paint);
-                // back shell
+                // one shell colour, lit from above and darker toward both ends so it reads as curved
                 gbaOutline(x0, y0, m, 0f);
-                paint.setShader(new LinearGradient(0, y0, 0, y1,
+                paint.setShader(new LinearGradient(0, y0, 0, y0 + 60f * m,
                         new int[]{blend(style.consoleTop, 0xFFFFFFFF, 0.06f), style.consoleTop, style.consoleBottom},
-                        new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
+                        new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+                c.drawPath(path, paint);
+                paint.setShader(new LinearGradient(x0, 0, x1, 0,
+                        new int[]{0x2E000000, 0x00000000, 0x00000000, 0x2E000000}, new float[]{0f, 0.22f, 0.78f, 1f}, Shader.TileMode.CLAMP));
                 c.drawPath(path, paint);
                 paint.setShader(null);
-                // finger rests: a raised pad at each end, lit from above
-                for (int sx = -1; sx <= 1; sx += 2) {
-                    float px = cx + sx * dw * 0.385f;
-                    ovalTmp.set(px - dw * 0.105f, y0 + dh * 0.10f, px + dw * 0.105f, y0 + dh * 0.90f);
-                    paint.setShader(new LinearGradient(0, y0 + dh * 0.10f, 0, y0 + dh * 0.90f,
-                            new int[]{0x1AFFFFFF, 0x08FFFFFF, 0x1F000000}, null, Shader.TileMode.CLAMP));
-                    c.drawOval(ovalTmp, paint);
-                    paint.setShader(null);
-                    stroke.setColor(0x17000000);
-                    stroke.setStrokeWidth(1f);
-                    c.drawOval(ovalTmp, stroke);
-                }
                 // darker toward the edge, where the shell rolls away; thin light rim; light along the top
                 gbaOutline(x0, y0, m, 1.25f * m);
                 stroke.setColor(0x29000000);
@@ -488,83 +479,53 @@ final class InsertView extends View {
                 c.drawPath(path, paint);
                 paint.setShader(null);
 
-                // cart bay: open at the top edge, dark inside, rounded at the bottom, in a slightly raised frame
+                // cart bay: a recess in the same plastic, a little darker, walls in shadow; no contrasting frame
                 float bx0 = cx - GBA_BAY_W / 2f * m, bx1 = cx + GBA_BAY_W / 2f * m, by1 = y0 + GBA_BAY_D * m, br = 3f * m;
-                gbaBay(bx0 - 2f * m, y0, bx1 + 2f * m, by1 + 2f * m, br + 2f * m);
-                paint.setColor(blend(style.consoleTop, 0xFFFFFFFF, 0.05f));
-                c.drawPath(path, paint);
                 gbaBay(bx0, y0, bx1, by1, br);
                 paint.setShader(new LinearGradient(0, y0, 0, by1,
-                        blend(style.consoleBottom, 0xFF000000, 0.72f), blend(style.consoleBottom, 0xFF000000, 0.55f), Shader.TileMode.CLAMP));
+                        blend(style.consoleBottom, 0xFF000000, 0.38f), blend(style.consoleBottom, 0xFF000000, 0.22f), Shader.TileMode.CLAMP));
                 c.drawPath(path, paint);
-                paint.setShader(null);
-                // contact slot at the bottom of the bay, pins just showing
-                rect.set(cx - 24f * m, by1 - 3.2f * m, cx + 24f * m, by1 - 1.4f * m);
-                paint.setColor(0xFF0A0A0F);
-                c.drawRoundRect(rect, 0.6f * m, 0.6f * m, paint);
-                paint.setColor(0x8CBF9E4D);
-                for (int i = 0; i < 22; i++) {
-                    float px = cx - 22f * m + i * (44f / 21f) * m;
-                    c.drawRect(px - 0.35f * m, by1 - 2.9f * m, px + 0.35f * m, by1 - 1.8f * m, paint);
+                for (int sx = -1; sx <= 1; sx += 2) {
+                    float wx = sx < 0 ? bx0 : bx1;
+                    paint.setShader(new LinearGradient(wx, 0, wx - sx * 3.5f * m, 0, 0x4D000000, 0x00000000, Shader.TileMode.CLAMP));
+                    c.drawPath(path, paint);
                 }
-                stroke.setColor(0x29FFFFFF);
+                paint.setShader(null);
+                stroke.setColor(0x40000000);
                 stroke.setStrokeWidth(1f);
-                c.drawLine(bx0 + br, by1 + 0.4f * m, bx1 - br, by1 + 0.4f * m, stroke);
+                c.drawPath(path, stroke);
+                // contact slot at the bottom of the bay
+                rect.set(cx - 24f * m, by1 - 3f * m, cx + 24f * m, by1 - 1.4f * m);
+                paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.70f));
+                c.drawRoundRect(rect, 0.6f * m, 0.6f * m, paint);
+                // light catching the bottom lip
+                stroke.setColor(0x24FFFFFF);
+                c.drawLine(bx0 + br * 1.2f, by1 + 0.6f * m, bx1 - br * 1.2f, by1 + 0.6f * m, stroke);
 
-                // model sticker below the bay: blank silver with faint lines (no text)
-                float kx0 = cx - 19f * m, ky0 = y0 + 33f * m, kx1 = cx + 19f * m, ky1 = y0 + 45f * m;
-                rect.set(kx0, ky0, kx1, ky1);
-                paint.setShader(new LinearGradient(kx0, ky0, kx1, ky1, 0xFFD6D9E0, 0xFFA8ABB8, Shader.TileMode.CLAMP));
-                c.drawRoundRect(rect, 1.2f * m, 1.2f * m, paint);
-                paint.setShader(null);
-                paint.setColor(0x2E000000);
-                float[] lines = {26f, 32f, 20f, 28f};
-                for (int i = 0; i < lines.length; i++) {
-                    float ly = ky0 + 2.4f * m + i * 2.3f * m;
-                    c.drawRect(kx0 + 3f * m, ly, kx0 + 3f * m + lines[i] * m, ly + 0.7f * m, paint);
-                }
-                paint.setColor(0x1F000000);
-                c.drawRect(kx1 - 9f * m, ky0 + 2.4f * m, kx1 - 3f * m, ky0 + 8.4f * m, paint);
-
-                // battery cover: a rounded panel with a seam, a ridged latch and a moulded arrow
-                float vx0 = cx - 28f * m, vy0 = y0 + 51f * m, vx1 = cx + 28f * m, vy1 = y0 + 76f * m;
-                rect.set(vx0 - 0.6f * m, vy0 - 0.6f * m, vx1 + 0.6f * m, vy1 + 0.6f * m);
-                stroke.setColor(0x4D000000);
-                stroke.setStrokeWidth(1.2f);
-                c.drawRoundRect(rect, 4.6f * m, 4.6f * m, stroke);
+                // battery cover: only its seam and latch ridges, moulded in the same plastic (lower half off-screen)
+                float vx0 = cx - 28f * m, vy0 = y0 + 42f * m, vx1 = cx + 28f * m, vy1 = y0 + 68f * m;
                 rect.set(vx0, vy0, vx1, vy1);
-                paint.setShader(new LinearGradient(0, vy0, 0, vy1,
-                        blend(style.consoleTop, 0xFFFFFFFF, 0.04f), blend(style.consoleBottom, 0xFF000000, 0.06f), Shader.TileMode.CLAMP));
-                c.drawRoundRect(rect, 4f * m, 4f * m, paint);
-                paint.setShader(null);
-                rect.set(vx0 + 0.8f * m, vy0 + 0.8f * m, vx1 - 0.8f * m, vy1 - 0.8f * m);
-                stroke.setColor(0x14FFFFFF);
+                stroke.setColor(0x38000000);
+                stroke.setStrokeWidth(1.1f);
+                c.drawRoundRect(rect, 4f * m, 4f * m, stroke);
+                rect.set(vx0 + 0.7f * m, vy0 + 0.7f * m, vx1 - 0.7f * m, vy1 - 0.7f * m);
+                stroke.setColor(0x12FFFFFF);
                 stroke.setStrokeWidth(1f);
                 c.drawRoundRect(rect, 3.4f * m, 3.4f * m, stroke);
-                rect.set(cx - 11f * m, vy0 + 2.5f * m, cx + 11f * m, vy0 + 10f * m);
-                paint.setColor(0x1A000000);
-                c.drawRoundRect(rect, 1.5f * m, 1.5f * m, paint);
                 stroke.setStrokeWidth(0.5f * m);
-                for (int i = 0; i < 6; i++) {
-                    float ly = vy0 + 3.7f * m + i * 1.15f * m;
-                    stroke.setColor(0x38000000);
-                    c.drawLine(cx - 9f * m, ly, cx + 9f * m, ly, stroke);
-                    stroke.setColor(0x12FFFFFF);
-                    c.drawLine(cx - 9f * m, ly + 0.45f * m, cx + 9f * m, ly + 0.45f * m, stroke);
+                for (int i = 0; i < 5; i++) {
+                    float ly = vy0 + 3f * m + i * 1.2f * m;
+                    stroke.setColor(0x29000000);
+                    c.drawLine(cx - 8f * m, ly, cx + 8f * m, ly, stroke);
+                    stroke.setColor(0x0FFFFFFF);
+                    c.drawLine(cx - 8f * m, ly + 0.45f * m, cx + 8f * m, ly + 0.45f * m, stroke);
                 }
-                path.reset();
-                path.moveTo(cx - 3f * m, vy0 + 15.5f * m);
-                path.lineTo(cx + 3f * m, vy0 + 15.5f * m);
-                path.lineTo(cx, vy0 + 18.9f * m);
-                path.close();
-                paint.setColor(0x33000000);
-                c.drawPath(path, paint);
 
                 // tri-wing screws
-                gbaScrew(c, x0 + 17f * m, y0 + 12f * m, m);
-                gbaScrew(c, x1 - 17f * m, y0 + 12f * m, m);
-                gbaScrew(c, x0 + 19f * m, y0 + 66f * m, m);
-                gbaScrew(c, x1 - 19f * m, y0 + 66f * m, m);
+                gbaScrew(c, x0 + 14f * m, y0 + 11f * m, m);
+                gbaScrew(c, x1 - 14f * m, y0 + 11f * m, m);
+                gbaScrew(c, x0 + 13f * m, y0 + 48f * m, m);
+                gbaScrew(c, x1 - 13f * m, y0 + 48f * m, m);
                 break;
             }
             case ShimLogic.Style.GG: {
@@ -625,11 +586,12 @@ final class InsertView extends View {
 
     private static final float K = 0.5523f; // circle-to-bezier constant
 
-    // GBA body, in mm: the real unit is 144.5 x 82 mm. Here it is 56% of the screen height tall, with its
-    // top edge at 52%, so the bottom runs off the screen. The open cart bay on the back is 61 x 27 mm.
-    private static final float GBA_DH = 0.56f, GBA_SLOT = 0.52f, GBA_W = 144.5f, GBA_H = 82f;
-    private static final float GBA_CART_W = 57.5f, GBA_BAY_W = 61f, GBA_BAY_D = 27f;
-    private static final float GBA_RT = 19f, GBA_SIDE = 31f, GBA_RX = 44f;
+    // GBA body, in mm: the real unit is 144.5 x 82 mm. Here it is 58% of the screen height tall, with its
+    // top edge at 58%, so only the top ~60 mm shows. The open cart bay on the back is 61 x 21 mm, and a
+    // seated cart sticks 15 mm out of the top.
+    private static final float GBA_DH = 0.58f, GBA_SLOT = 0.58f, GBA_W = 144.5f, GBA_H = 82f;
+    private static final float GBA_CART_W = 57.5f, GBA_BAY_W = 61f, GBA_BAY_D = 21f, GBA_STICK_OUT = 15f;
+    private static final float GBA_RT = 14f, GBA_SIDE = 40f, GBA_RX = 40f;
 
     /**
      * GBA outline into `path` (m = px per mm), shrunk by `in` px: flat top, tight top corners where
