@@ -32,7 +32,11 @@ final class InsertView extends View {
         void onFinished();
     }
 
-    static final long T_LAND = 380, T_HOLD = 900, T_INSERT = 1250, T_FADE = 1450, T_END = 1750;
+    /** How the media goes in: straight down a top slot, flipped into a handheld, into a front door, or into a disc lid. */
+    private static final int TOP = 0, FLIP = 1, FRONT_DOOR = 2, LID = 3;
+    private final int kind;
+    // Timeline (ms): drop in, hold so the label reads, [flip], insert (clunk), fade.
+    private final long tLand = 380, tHold, tFlipEnd, tInsert, tFade, tEnd;
 
     private final ShimLogic.Style style;
     private String title;
@@ -55,6 +59,7 @@ final class InsertView extends View {
     private final RectF cartRect = new RectF();
     private final RectF shadowRect = new RectF();
     private final RectF logoDst = new RectF();
+    private final RectF doorTmp = new RectF();
     private final RectF labelRect = new RectF();
     private final Path path = new Path();
     private final Rect src = new Rect();
@@ -69,6 +74,16 @@ final class InsertView extends View {
         this.art = art;
         this.logo = logo;
         this.listener = listener;
+        if (style.handheld()) kind = FLIP;
+        else if (style.layout == ShimLogic.Style.FRONT) kind = FRONT_DOOR;
+        else if (style.layout == ShimLogic.Style.DISC_LID) kind = LID;
+        else kind = TOP;
+        tHold = kind == FLIP ? 1000 : 900;
+        tFlipEnd = kind == FLIP ? tHold + 280 : tHold;
+        long dur = kind == FLIP ? 330 : kind == FRONT_DOOR ? 480 : kind == LID ? 520 : 350;
+        tInsert = tFlipEnd + dur;
+        tFade = tInsert + 200;
+        tEnd = tInsert + 500;
         stroke.setStyle(Paint.Style.STROKE);
         labelText.setColor(0xFF1A1A1E);
         labelText.setFakeBoldText(true);
@@ -95,7 +110,7 @@ final class InsertView extends View {
         if (finished) return;
         landed = true;
         inserted = true;
-        start = SystemClock.uptimeMillis() - (holdAfterInsert ? T_INSERT + 200 : T_END);
+        start = SystemClock.uptimeMillis() - (holdAfterInsert ? tInsert + 200 : tEnd);
         postInvalidateOnAnimation();
     }
 
@@ -110,6 +125,15 @@ final class InsertView extends View {
     }
 
     private static float easeInCubic(float x) { return x * x * x; }
+
+    private static float smooth(float x) { return x * x * (3 - 2 * x); }
+
+    /** The NES-style front door on the console face. */
+    private RectF doorRect(int w, int h, float slotY, float mediaWidth) {
+        float dw = mediaWidth * 0.95f;
+        doorTmp.set(w / 2f - dw / 2f, slotY + h * 0.045f, w / 2f + dw / 2f, slotY + h * 0.125f);
+        return doorTmp;
+    }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -130,56 +154,108 @@ final class InsertView extends View {
         float cx = w / 2f;
 
         float restTop = slotY + mh * 0.10f - mh;   // sitting just in the slot
-        float inTop = slotY - mh * 0.14f;          // nearly all the way in
+        if (kind == FRONT_DOOR) restTop = slotY - mh - h * 0.02f; // held just above the console
+        if (kind == LID) restTop = slotY - mh * 0.95f;            // held above the lid
         float top;
-        if (t < T_LAND) {
-            top = lerp(-mh - 20, restTop, easeOutBack(clamp01(t / (float) T_LAND)));
-        } else if (t < T_HOLD) {
-            float bob = (float) Math.sin((t - T_LAND) / 140.0) * mh * 0.008f;
-            top = restTop + bob;
-        } else if (t < T_INSERT) {
-            top = lerp(restTop, inTop, easeInCubic(clamp01((t - T_HOLD) / (float) (T_INSERT - T_HOLD))));
+        if (t < tLand) {
+            top = lerp(-mh - 20, restTop, easeOutBack(clamp01(t / (float) tLand)));
+        } else if (t < tHold) {
+            top = restTop + (float) Math.sin((t - tLand) / 140.0) * mh * 0.008f;
         } else {
-            top = inTop;
+            top = restTop;
         }
+        // insert progress 0..1, from the end of the hold (or flip) to the clunk
+        float pIns = t < tFlipEnd ? 0 : clamp01((t - tFlipEnd) / (float) (tInsert - tFlipEnd));
 
         // Screen shake right after the clunk.
         float shake = 0;
-        if (t >= T_INSERT && t < T_INSERT + 200) {
-            float k = 1 - (t - T_INSERT) / 200f;
-            shake = (float) Math.sin((t - T_INSERT) / 9.0) * h * 0.006f * k;
+        if (t >= tInsert && t < tInsert + 200) {
+            float k = 1 - (t - tInsert) / 200f;
+            shake = (float) Math.sin((t - tInsert) / 9.0) * h * 0.006f * k;
         }
         canvas.save();
         canvas.translate(0, shake);
 
-        // Media, clipped at the slot so it disappears into the console.
-        canvas.save();
-        canvas.clipRect(0, 0, w, slotY);
-        if (style.media == ShimLogic.Media.DISC) {
-            // Still while the label is read, then spins up as it goes in.
-            float dt = Math.max(0, t - T_HOLD);
-            float spin = 0.0012f * dt * dt;
-            drawDisc(canvas, cx, top + mh / 2f, mh / 2f, spin);
-        } else {
-            cartRect.set(cx - mw / 2f, top, cx + mw / 2f, top + mh);
-            drawCart(canvas, cartRect);
-        }
-        canvas.restore();
-
-        float power = t < T_INSERT ? 0 : clamp01((t - T_INSERT) / 160f);
+        float power = t < tInsert ? 0 : clamp01((t - tInsert) / 160f);
         float ledOn = power;
-        if (holdAfterInsert && t > T_INSERT + 400) {
-            ledOn *= 0.78f + 0.22f * (float) Math.sin((t - T_INSERT) / 170.0); // gentle "loading" pulse
+        if (holdAfterInsert && t > tInsert + 400) {
+            ledOn *= 0.78f + 0.22f * (float) Math.sin((t - tInsert) / 170.0); // gentle "loading" pulse
         }
-        if (handheld) drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
-        else drawConsole(canvas, w, h, slotY, mw, ledOn);
+
+        if (kind == TOP || kind == FLIP) {
+            // Handhelds: the label faces away when the cart goes in, so it flips first.
+            float flipX = 1f;
+            boolean back = false;
+            if (kind == FLIP && t >= tHold) {
+                float pf = clamp01((t - tHold) / (float) (tFlipEnd - tHold));
+                flipX = (float) Math.cos(Math.PI * smooth(pf));
+                back = flipX < 0;
+            }
+            float inTop = slotY - mh * 0.14f;
+            float tp = t >= tFlipEnd ? lerp(top, inTop, pIns * pIns * pIns) : top;
+            canvas.save();
+            canvas.clipRect(0, 0, w, slotY);              // disappears into the slot
+            canvas.save();
+            canvas.translate(cx, 0);
+            float sx = Math.max(Math.abs(flipX), 0.02f);
+            canvas.scale(back ? -sx : sx, 1f);            // mirrored on the back, so the notch swaps sides
+            canvas.translate(-cx, 0);
+            cartRect.set(cx - mw / 2f, tp, cx + mw / 2f, tp + mh);
+            drawCart(canvas, cartRect, back);
+            canvas.restore();
+            canvas.restore();
+            if (handheld) drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
+            else drawConsole(canvas, w, h, slotY, mw, ledOn);
+        } else if (kind == FRONT_DOOR) {
+            // Front-loader: the cart slides back into the door, shrinking with distance.
+            drawConsole(canvas, w, h, slotY, mw, ledOn);
+            float e = smooth(pIns);
+            float scale = lerp(1f, 0.34f, e);
+            float doorCY = slotY + h * 0.085f;
+            float ccy = lerp(top + mh / 2f, doorCY, e);
+            int alpha = (int) (255 * (pIns < 0.7f ? 1f : Math.max(0f, 1f - (pIns - 0.7f) / 0.3f)));
+            if (alpha > 0) {
+                canvas.save();
+                if (pIns > 0.55f) canvas.clipRect(doorRect(w, h, slotY, mw)); // inside the door now
+                canvas.saveLayerAlpha(0, 0, w, h, alpha);
+                canvas.translate(cx, ccy);
+                canvas.scale(scale, scale);
+                canvas.translate(-cx, -(top + mh / 2f));
+                cartRect.set(cx - mw / 2f, top, cx + mw / 2f, top + mh);
+                drawCart(canvas, cartRect, false);
+                canvas.restore();
+                canvas.restore();
+            }
+        } else {
+            // Top-loading disc: lowered flat into the round lid, which then closes.
+            drawConsole(canvas, w, h, slotY, mw, ledOn);
+            float radius = mh / 2f;
+            float e = smooth(pIns);
+            float lidH = h * 0.075f, lidW = mw * 1.25f, lidCY = slotY + lidH * 0.55f;
+            float ccy = lerp(top + radius, lidCY, e);
+            float sx = lerp(1f, (lidW * 0.80f) / (2 * radius), e);
+            float sy = lerp(1f, (lidH * 0.80f) / (2 * radius), e);
+            float dt = Math.max(0, t - tHold);
+            canvas.save();
+            canvas.translate(cx, ccy);
+            canvas.scale(sx, sy);
+            drawDisc(canvas, 0, 0, radius, 0.0012f * dt * dt);
+            canvas.restore();
+            if (t >= tInsert || pIns > 0.75f) {
+                float a = t >= tInsert ? 1f : clamp01((pIns - 0.75f) / 0.25f);
+                rect.set(cx - lidW / 2f, lidCY - lidH / 2f, cx + lidW / 2f, lidCY + lidH / 2f);
+                int lid = blend(style.consoleTop, 0xFF000000, 0.04f);
+                paint.setColor(Color.argb((int) (255 * a), Color.red(lid), Color.green(lid), Color.blue(lid)));
+                canvas.drawOval(rect, paint);
+            }
+        }
         canvas.restore();
 
         // Fade to black.
-        if (!holdAfterInsert && t > T_FADE) {
+        if (!holdAfterInsert && t > tFade) {
             paint.setShader(null);
             paint.setColor(Color.BLACK);
-            paint.setAlpha((int) (255 * clamp01((t - T_FADE) / (float) (T_END - T_FADE))));
+            paint.setAlpha((int) (255 * clamp01((t - tFade) / (float) (tEnd - tFade))));
             canvas.drawRect(0, 0, w, h, paint);
             paint.setAlpha(255);
         }
@@ -189,15 +265,15 @@ final class InsertView extends View {
     }
 
     private void fireEvents(long t) {
-        if (!landed && t >= T_LAND) {
+        if (!landed && t >= tLand) {
             landed = true;
             post(listener::onLand);
         }
-        if (!inserted && t >= T_INSERT) {
+        if (!inserted && t >= tInsert) {
             inserted = true;
             post(listener::onInsert);
         }
-        if (!holdAfterInsert && !finished && t >= T_END) {
+        if (!holdAfterInsert && !finished && t >= tEnd) {
             finished = true;
             post(listener::onFinished);
         }
@@ -283,6 +359,18 @@ final class InsertView extends View {
         // top highlight
         paint.setColor(0x40FFFFFF);
         c.drawRect(left + r, slotY, right - r, slotY + Math.max(2, h * 0.004f), paint);
+
+        if (style.layout == ShimLogic.Style.FRONT) {
+            // front-loader: a door in the face instead of a slot on top
+            RectF d = doorRect(w, h, slotY, mediaWidth);
+            float e = h * 0.008f;
+            rect.set(d.left - e, d.top - e, d.right + e, d.bottom + e);
+            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.25f));
+            c.drawRoundRect(rect, h * 0.01f, h * 0.01f, paint);
+            paint.setColor(0xFF0A0A0C);
+            c.drawRoundRect(d, h * 0.006f, h * 0.006f, paint);
+            return;
+        }
 
         // slot opening
         float sw = mediaWidth * (disc ? 1.02f : 1.10f), sh = h * (disc ? 0.016f : 0.022f);
@@ -422,7 +510,7 @@ final class InsertView extends View {
 
     // -------------------------------------------------------------------- cart
 
-    private void drawCart(Canvas c, RectF r) {
+    private void drawCart(Canvas c, RectF r, boolean back) {
         float w = r.width(), h = r.height();
         float corner = style.corner * Math.min(w, h) * 2;
 
@@ -466,6 +554,21 @@ final class InsertView extends View {
         stroke.setColor(style.accent);
         stroke.setStrokeWidth(Math.max(2, w * 0.015f));
         c.drawPath(path, stroke);
+
+        if (back) {
+            // back of the cart: a recessed panel, a screw, grip lines
+            rect.set(r.left + w * 0.16f, r.top + h * 0.14f, r.right - w * 0.16f, r.bottom - h * 0.30f);
+            paint.setColor(blend(style.body, 0xFF000000, 0.12f));
+            c.drawRoundRect(rect, Math.min(w, h) * 0.03f, Math.min(w, h) * 0.03f, paint);
+            paint.setColor(blend(style.body, 0xFF000000, 0.35f));
+            c.drawCircle(r.centerX(), r.top + h * 0.78f, Math.min(w, h) * 0.035f, paint);
+            stroke.setStrokeWidth(Math.max(1.5f, h * 0.008f));
+            for (int i = 0; i < 3; i++) {
+                float yy = r.bottom - h * (0.10f + i * 0.035f);
+                c.drawLine(r.left + w * 0.30f, yy, r.right - w * 0.30f, yy, stroke);
+            }
+            return;
+        }
 
         // grip ridges under the label
         if (style.ridges > 0) {
