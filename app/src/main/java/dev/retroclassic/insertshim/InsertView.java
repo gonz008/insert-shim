@@ -540,7 +540,7 @@ final class InsertView extends View {
 
     private static final float K = 0.5523f; // circle-to-bezier constant
 
-    /** GBA outline into `path`: flat top, tighter top corners, rounder lower grips, bottom edge rising in the middle. */
+    /** GBA outline into `path`: flat top, tighter top corners, rounder lower grips, the middle of the bottom edge lowest. */
     private void gbaOutline(float x0, float y0, float x1, float y1) {
         float dh = y1 - y0, rt = dh * 0.30f, rb = dh * 0.50f, dip = dh * 0.07f;
         float span = (x1 - rb) - (x0 + rb), mid = (x0 + x1) / 2f;
@@ -548,11 +548,12 @@ final class InsertView extends View {
         path.moveTo(x0 + rt, y0);
         path.lineTo(x1 - rt, y0);
         path.cubicTo(x1 - rt + rt * K, y0, x1, y0 + rt - rt * K, x1, y0 + rt);
-        path.lineTo(x1, y1 - rb);
-        path.cubicTo(x1, y1 - rb + rb * K, x1 - rb + rb * K, y1, x1 - rb, y1);
-        path.cubicTo(x1 - rb - span * 0.30f, y1, x1 - rb - span * 0.25f, y1 - dip, mid, y1 - dip);
-        path.cubicTo(x0 + rb + span * 0.25f, y1 - dip, x0 + rb + span * 0.30f, y1, x0 + rb, y1);
-        path.cubicTo(x0 + rb - rb * K, y1, x0, y1 - rb + rb * K, x0, y1 - rb);
+        float yc = y1 - dip; // the grips end a little higher; the middle is the lowest point
+        path.lineTo(x1, yc - rb);
+        path.cubicTo(x1, yc - rb + rb * K, x1 - rb + rb * K, yc, x1 - rb, yc);
+        path.cubicTo(x1 - rb - span * 0.30f, yc, x1 - rb - span * 0.25f, y1, mid, y1);
+        path.cubicTo(x0 + rb + span * 0.25f, y1, x0 + rb + span * 0.30f, yc, x0 + rb, yc);
+        path.cubicTo(x0 + rb - rb * K, yc, x0, yc - rb + rb * K, x0, yc - rb);
         path.lineTo(x0, y0 + rt);
         path.cubicTo(x0, y0 + rt - rt * K, x0 + rt - rt * K, y0, x0 + rt, y0);
         path.close();
