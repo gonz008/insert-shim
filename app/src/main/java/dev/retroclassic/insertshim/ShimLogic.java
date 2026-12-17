@@ -362,7 +362,7 @@ public final class ShimLogic {
                     .notched().details(false, true)
                     .console(0xFF7A5CC0, 0xFF6A4DAE, 0xFF2A2A33, 2).layout(Style.PORTRAIT).model(Style.GBC)
                     .screen(0xFF1E1E24, 0xFF23262A, 0xFFD8ECF2).led(RED);
-            // Widescreen handheld: small landscape cart; indigo body.
+            // Widescreen handheld: GBA-like silhouette with shoulder buttons; indigo body.
             case "gba": return cart(0xFF7C7C84, 0xFF55555D, 88, 58, 0.08f, 0.10f, 0.10f, 0.90f, 0.62f, 0, false)
                     .details(false, true)
                     .console(0xFF5452B4, 0xFF3E3C92, 0xFFB4AEE0, 2).layout(Style.LANDSCAPE).model(Style.GBA)
