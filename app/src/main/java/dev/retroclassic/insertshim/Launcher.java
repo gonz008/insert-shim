@@ -30,6 +30,26 @@ final class Launcher {
     }
 
     static void start(Activity activity, GameRequest game) throws LaunchError {
+        start(activity, game, false);
+    }
+
+    /**
+     * resume = true: bring the emulator's existing task to the front instead of starting fresh.
+     * With FLAG_ACTIVITY_NEW_TASK alone, Android brings a running task forward unchanged, and
+     * starts the game normally if it isn't running, so this is safe either way.
+     */
+    static void start(Activity activity, GameRequest game, boolean resume) throws LaunchError {
+        flags = resume ? Intent.FLAG_ACTIVITY_NEW_TASK : CLEAR;
+        try {
+            startImpl(activity, game);
+        } finally {
+            flags = CLEAR;
+        }
+    }
+
+    private static int flags = CLEAR;
+
+    private static void startImpl(Activity activity, GameRequest game) throws LaunchError {
         ShimLogic.Target t = game.target;
         if (t == null) {
             throw new LaunchError("Unknown system for this game. Put it in a system folder such as "
@@ -95,7 +115,7 @@ final class Launcher {
         i.putExtra("APK", apk);
         i.putExtra("SDCARD", "/storage/emulated/0");
         i.putExtra("EXTERNAL", external);
-        i.addFlags(CLEAR);
+        i.addFlags(flags);
         launch(activity, i, pkg);
     }
 
@@ -128,7 +148,7 @@ final class Launcher {
         if (duckstation) {
             i.putExtra("bootPath", u.toString());
             i.putExtra("resumeState", false);
-            i.addFlags(CLEAR);
+            i.addFlags(flags);
         } else {
             i.setData(u);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

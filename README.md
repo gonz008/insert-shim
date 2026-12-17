@@ -70,6 +70,10 @@ Cocoon's **Close and launch** closes the app it launched, which is now Insert Sh
 
 Like Close and launch, this ends the old session immediately: an in-game save from the last ~10 seconds (the SaveRAM autosave interval) may not be on disk yet.
 
+## Returning to a running game
+
+Cocoon resumes the app it launched, which is now Insert Shim. When the shim is asked for the same game it launched last, and the emulator is still running (checked with root), it skips the animation and brings the running game back to the front instead of restarting it. Picking a different game closes the old session first.
+
 ## Known limits
 
 - **Playtime tracking.** Cocoon times a session by watching the app it launched. The shim closes as the emulator opens, so Cocoon may log only a couple of seconds per session. If playtime matters to you, check this after your first test.
