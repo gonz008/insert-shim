@@ -8,29 +8,23 @@ A tiny player app for Cocoon on the Retroid Classic. When you launch a game, it 
 - About 1.75 seconds from press to hand-off.
 - No ads, no network access, no accounts.
 
-## How it fits together
+## How it fits together (v0.3+, "watcher")
 
 ```
-Cocoon  ──(custom player)──▶  Insert Shim  ──(animation)──▶  RetroArch / DuckStation / PICO-8
+Cocoon  ──(launches RetroArch directly, as normal)──▶  RetroArch
+                         ▲
+Insert Shim (background) ┘ sees the fresh start and plays the animation on top while RetroArch loads
 ```
 
-The shim works out the system from the game's folder (`Rom Saves/nes`, `Rom Saves/neogeomvs`, …) or its file extension, then picks the emulator from your *Cocoon Setup and Player-Core Mapping*:
+Cocoon keeps launching RetroArch itself, so Cocoon's game tracking, double-press Home "back to game", playtime and Close and launch all work as normal. Insert Shim runs in the background as an accessibility service (it reads no screen content; that's how it stays running and can draw over other apps). With root it watches Android's log for a **fresh RetroArch process**, which is what a new game launch from Cocoon creates. Within milliseconds it puts up a black cover (before RetroArch's white start screen), identifies the game from the ROM file RetroArch has open and the core it loaded, plays the cartridge animation, and fades into the game once RetroArch has loaded. Returning to a running game starts no new process, so it gets no animation. Opening RetroArch on its own (no game) just lifts the cover.
 
-| System | Emulator the shim launches |
-|---|---|
-| NES | RetroArch · Nestopia (`nestopia`) |
-| SNES | RetroArch · Snes9x (`snes9x`) |
-| Game Boy / Color | RetroArch · Gambatte (`gambatte`) |
-| GBA | RetroArch · mGBA (`mgba`) |
-| Genesis / Master System / Game Gear | RetroArch · Genesis Plus GX (`genesis_plus_gx`) |
-| Neo Geo / arcade | RetroArch · FBNeo (`fbneo`) |
-| N64 | RetroArch · Mupen64Plus-Next (`mupen64plus_next_gles3`) |
-| DS | RetroArch · melonDS DS (`melondsds`) |
-| Dreamcast | RetroArch · Flycast (`flycast`) |
-| PlayStation | DuckStation (standalone) |
-| PICO-8 | PICO-8 Android wrapper (`io.wip.pico8`) |
+Watched apps: RetroArch (`com.retroarch.aarch64`, `com.retroarch`, `com.retroarch.ra32`) and DuckStation.
 
-The same rule as your Cocoon launch bug applies: **the core must be installed in RetroArch**, or RetroArch hangs. To use a different core for one system, add the extra `TARGET` = `retroarch:<core>` (for example `retroarch:mesen`) to that system's player.
+**Setup:** open Insert Shim → **Turn on (uses root)** → grant Magisk. In Cocoon, set each system's Default player back to RetroArch (and delete the old Insert Shim custom players).
+
+### Older setup (v0.1.x): Insert Shim as Cocoon's player
+
+Still supported (Cocoon → Insert Shim → emulator), but Cocoon then tracks the shim instead of the emulator, so double-press Home can't return to the game. The extras below apply to that setup.
 
 ## 1. Build it (one time, on GitHub)
 

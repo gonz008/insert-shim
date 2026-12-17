@@ -63,6 +63,12 @@ final class Session {
         }
     }
 
+    /** True if the shim itself launched an emulator in the last ms milliseconds (old player setup). */
+    static boolean launchedWithin(Context c, long ms) {
+        long t = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("time", 0);
+        return System.currentTimeMillis() - t < ms;
+    }
+
     static void forget(Context c) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
     }
