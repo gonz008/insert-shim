@@ -416,7 +416,7 @@ final class InsertView extends View {
                 // shoulder buttons, behind the body
                 for (int sx = -1; sx <= 1; sx += 2) {
                     gbaShoulder(x0, y0, x1, dh, sx);
-                    paint.setShader(new LinearGradient(0, y0 - dh * 0.075f, 0, y0 + dh * 0.075f, 0xFFD2D2DA, 0xFF8E8E9C, Shader.TileMode.CLAMP));
+                    paint.setShader(new LinearGradient(0, y0 - dh * 0.06f, 0, y0 + dh * 0.06f, 0xFFD2D2DA, 0xFF8E8E9C, Shader.TileMode.CLAMP));
                     c.drawPath(path, paint);
                     paint.setShader(null);
                     stroke.setColor(0x40000000);
@@ -444,6 +444,14 @@ final class InsertView extends View {
                 stroke.setColor(0x1FFFFFFF);
                 stroke.setStrokeWidth(2);
                 c.drawPath(path, stroke);
+                // front-shell seam just inside the outline
+                float ins = dh * 0.035f;
+                c.save();
+                c.scale((dw - 2 * ins) / dw, (dh - 2 * ins) / dh, cx, (y0 + y1) / 2f);
+                stroke.setColor(0x29000000);
+                stroke.setStrokeWidth(1.4f);
+                c.drawPath(path, stroke);
+                c.restore();
                 // screen surround: dark, with a thin rim, high on the face
                 float pw = dw * 0.40f, ph = dh * 0.74f, px0 = cx - pw / 2f, py0 = y0 + dh * 0.09f;
                 rect.set(px0 - dh * 0.012f, py0 - dh * 0.012f, px0 + pw + dh * 0.012f, py0 + ph + dh * 0.012f);
@@ -455,20 +463,28 @@ final class InsertView extends View {
                 paint.setShader(new LinearGradient(0, py0, 0, py0 + ph * 0.18f, 0x66000000, 0x00000000, Shader.TileMode.CLAMP));
                 c.drawRoundRect(rect, dh * 0.075f, dh * 0.075f, paint);
                 paint.setShader(null);
-                float shh = ph * 0.74f, sw = shh * 1.5f;
-                if (sw > pw * 0.86f) { sw = pw * 0.86f; shh = sw / 1.5f; }
+                rect.set(px0 + dh * 0.018f, py0 + dh * 0.018f, px0 + pw - dh * 0.018f, py0 + ph - dh * 0.018f);
+                stroke.setColor(0x0FFFFFFF);
+                stroke.setStrokeWidth(1.2f);
+                c.drawRoundRect(rect, dh * 0.06f, dh * 0.06f, stroke);
+                float shh = ph * 0.70f, sw = shh * 1.5f;
+                if (sw > pw * 0.84f) { sw = pw * 0.84f; shh = sw / 1.5f; }
                 float sx0 = cx - sw / 2f, sy0 = py0 + (ph - shh) / 2f + dh * 0.01f;
-                drawScreen(c, sx0, sy0, sx0 + sw, sy0 + shh, h, power, h * 0.004f);
+                drawUnlitScreen(c, sx0, sy0, sx0 + sw, sy0 + shh, dh, h, power);
                 int rec = blend(style.consoleTop, 0xFF000000, 0.20f);
                 // left grip: power light, D-pad, start/select
                 drawLed(c, x0 + dw * 0.12f, y0 + dh * 0.22f, h, ledOn);
-                drawDpad(c, x0 + dw * 0.16f, y0 + dh * 0.48f, dh * 0.25f, dark, rec);
+                drawDpad(c, x0 + dw * 0.16f, y0 + dh * 0.48f, dh * 0.25f, 0xFF23222E, rec);
                 for (int i = 0; i < 2; i++) {
                     float bx = x0 + dw * 0.12f + i * dw * 0.065f, by = y0 + dh * 0.84f;
                     paint.setColor(rec);
-                    c.drawCircle(bx, by, dh * 0.032f, paint);
-                    paint.setColor(blend(style.consoleTop, 0xFF000000, 0.45f));
-                    c.drawCircle(bx, by, dh * 0.022f, paint);
+                    c.drawCircle(bx, by, dh * 0.034f, paint);
+                    paint.setColor(blend(style.consoleTop, 0xFF000000, 0.50f));
+                    c.drawCircle(bx, by, dh * 0.023f, paint);
+                    stroke.setColor(0x2EFFFFFF);
+                    stroke.setStrokeWidth(1.2f);
+                    rect.set(bx - dh * 0.023f, by - dh * 0.023f, bx + dh * 0.023f, by + dh * 0.023f);
+                    c.drawArc(rect, 198f, 144f, false, stroke);
                 }
                 // right grip: slanted A/B, speaker holes
                 double a = Math.toRadians(-22);
@@ -538,6 +554,39 @@ final class InsertView extends View {
         c.drawRoundRect(rect, sh2 * 0.3f, sh2 * 0.3f, paint);
     }
 
+    /**
+     * The GBA had no backlight: its screen stays dim and reflective even when on.
+     * A black border, a slate tone that brightens slightly, a faint glow and a diagonal glare.
+     */
+    private void drawUnlitScreen(Canvas c, float x0, float y0, float x1, float y1, float dh, int h, float power) {
+        float e = dh * 0.012f;
+        rect.set(x0 - e, y0 - e, x1 + e, y1 + e);
+        paint.setColor(0xFF08080A);
+        c.drawRoundRect(rect, h * 0.006f, h * 0.006f, paint);
+        rect.set(x0, y0, x1, y1);
+        float r = h * 0.003f;
+        paint.setColor(blend(0xFF2A2E33, 0xFF56626A, power));
+        c.drawRoundRect(rect, r, r, paint);
+        float cxs = (x0 + x1) / 2f, cys = (y0 + y1) / 2f, sw = x1 - x0, sh = y1 - y0;
+        if (power > 0) {
+            paint.setShader(new RadialGradient(cxs, cys, sw * 0.55f,
+                    Color.argb((int) (56 * power), 217, 230, 242), 0x00D9E6F2, Shader.TileMode.CLAMP));
+            c.drawRoundRect(rect, r, r, paint);
+            paint.setShader(null);
+        }
+        c.save();
+        c.clipRect(rect);
+        path.reset();
+        path.moveTo(x0 + sw * 0.08f, y0);
+        path.lineTo(x0 + sw * 0.30f, y0);
+        path.lineTo(x0 + sw * 0.10f, y0 + sh);
+        path.lineTo(x0 - sw * 0.12f, y0 + sh);
+        path.close();
+        paint.setColor(0x0FFFFFFF);
+        c.drawPath(path, paint);
+        c.restore();
+    }
+
     private static final float K = 0.5523f; // circle-to-bezier constant
 
     /** GBA outline into `path`: flat top, tighter top corners, rounder lower grips, the middle of the bottom edge lowest. */
@@ -561,7 +610,7 @@ final class InsertView extends View {
 
     /** A grey L/R shoulder button wrapping a top corner, into `path`. */
     private void gbaShoulder(float x0, float y0, float x1, float dh, int side) {
-        float rt = dh * 0.30f, t = dh * 0.075f, ext = dh * 0.24f;
+        float rt = dh * 0.30f, t = dh * 0.060f, ext = dh * 0.16f;
         float outer = rt + t * 0.55f, inner = rt - t * 0.25f;
         path.reset();
         if (side < 0) {
