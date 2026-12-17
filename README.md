@@ -72,7 +72,9 @@ Like Close and launch, this ends the old session immediately: an in-game save fr
 
 ## Returning to a running game
 
-Cocoon resumes the app it launched, which is now Insert Shim. When the shim is asked for the same game it launched last, and the emulator is still running (checked with root), it skips the animation and brings the running game back to the front instead of restarting it. Picking a different game closes the old session first.
+On the Retroid, double-pressing Home in a game goes to Cocoon, and double-pressing again makes Cocoon reopen the app it launched last, which is now Insert Shim, opened with no game. If the last game's emulator is still running, the shim brings it straight back instead of showing its own screen. (So while a game is running, opening Insert Shim from the app list also returns to the game.)
+
+Cocoon may also resend the full game launch. When the shim is asked for the same game it launched last, and the emulator is still running (checked with root), it skips the animation and brings the running game back to the front instead of restarting it. Picking a different game closes the old session first.
 
 ## Known limits
 
