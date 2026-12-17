@@ -3,7 +3,6 @@ package dev.retroclassic.insertshim;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -210,12 +209,12 @@ final class InsertView extends View {
             }
             canvas.save();
             canvas.clipRect(0, 0, w, ys);
-            // the plate's thin top face, lit from above
-            rect.set(cx - mw / 2f + 0.4f * u, tp - 1.3f * u, cx + mw / 2f - 0.4f * u, tp + 2f * u);
-            paint.setColor(0xFFBBBBC3);
-            canvas.drawRoundRect(rect, 1.6f * u, 1.6f * u, paint);
             cartRect.set(cx - mw / 2f, tp, cx + mw / 2f, tp + mh);
             drawCart(canvas, cartRect, false);
+            // a fine light catch along its top edge, in the cart's own plastic
+            stroke.setColor(0x4DFFFFFF);
+            stroke.setStrokeWidth(0.5f * u);
+            canvas.drawLine(cx - mw / 2f + mw * 0.04f, tp + 0.6f * u, cx + mw / 2f - mw * 0.04f, tp + 0.6f * u, stroke);
             if (t >= tInsert && t < tInsert + 450) { // a light sweep across the cart at the clunk
                 float g = (t - tInsert) / 450f, gx = cx - mw * 0.9f + g * mw * 1.8f;
                 float corner = style.corner * Math.min(mw, mh) * 2;
@@ -526,16 +525,17 @@ final class InsertView extends View {
 
     private static final float K = 0.5523f; // circle-to-bezier constant
 
-    // GBA from the back, in body units: 250 x 143 (1.75:1, like the real unit). Top and bottom are straight
-    // across the middle 60%; the ends are half-ellipses (50 wide, 71.5 tall) that bow outward like a pill.
-    // Oval grips (taller than wide, narrow at the top, widest 60% down, a thin rim of shell around them)
-    // are defined only by shading. A 100-unit (40%) cart sits half-sunk in a slot just behind the back
-    // edge. The face's top edge is at 57.5% of the screen height, so the battery door's top edge just shows.
-    private static final float GBA_BW = 250f, GBA_BH = 143f, GBA_R = 50f;
+    // GBA from the back, in body units: 250 x 143 (1.75:1, like the real unit). The rounded ends are the
+    // grips (shading only). Each end: the top straight stops 24 units in, a tighter top corner runs into a
+    // side that bows outward (widest 56% down), then a big round bottom corner into the bottom straight.
+    // A 100-unit (40%) cart sits half-sunk in a slot just behind the back edge; the face's top edge is at
+    // 57.5% of the screen height.
+    private static final float GBA_BW = 250f, GBA_BH = 143f;
     private static final float GBA_BAND = 4f, GBA_CART_W = 100f, GBA_SLOT_IN = 1.4f, GBA_TOP = 0.575f;
-    // left grip oval, units from the left end: start point, then 4 cubic segments (mirrored for the right)
-    private static final float[] GBA_EGG = {32, 17, 44, 15, 72, 52, 72, 86, 72, 114, 56, 130, 38, 130,
-            25, 130, 10, 116, 8, 86, 7, 50, 20, 15, 32, 17};
+    // left end, units from the left end / from the top: two cubic segments (top corner + side, bottom corner)
+    private static final float[] GBA_END_A = {24, 0, 9, 0, 0, 30, 0, 80};
+    private static final float[] GBA_END_B = {0, 80, 0, 118, 20, 143, 56, 143};
+    private static final float GBA_CAP_LIFT = 4.5f;
     private Bitmap gbaBody;
 
     /** Pixels per GBA body unit: the body fills 92% of the width, capped for very wide screens. */
@@ -543,65 +543,87 @@ final class InsertView extends View {
         return Math.min(w * 0.92f / GBA_BW, h * 0.0043f);
     }
 
-    /** GBA outline into `p`, moved down by `dy` px. */
-    private void gbaOutline(Path p, float x0, float y0, float u, float dy) {
-        float rx = GBA_R * u, ry = GBA_BH * u / 2f, x1 = x0 + GBA_BW * u, t = y0 + dy, b = t + GBA_BH * u;
-        float kx = rx * K, ky = ry * K, my = t + ry;
-        p.reset();
-        p.moveTo(x0 + rx, t);
-        p.lineTo(x1 - rx, t);
-        p.cubicTo(x1 - rx + kx, t, x1, my - ky, x1, my);
-        p.cubicTo(x1, my + ky, x1 - rx + kx, b, x1 - rx, b);
-        p.lineTo(x0 + rx, b);
-        p.cubicTo(x0 + rx - kx, b, x0, my + ky, x0, my);
-        p.cubicTo(x0, my - ky, x0 + rx - kx, t, x0 + rx, t);
-        p.close();
-    }
-
-    /** A grip oval into `p`. */
-    private void gbaEgg(Path p, float x0, float y0, float u, int side, float dx, float dy) {
-        float[] e = GBA_EGG;
-        p.reset();
-        p.moveTo(gx(x0, u, side, e[0]) + dx, y0 + e[1] * u + dy);
-        for (int i = 2; i + 5 < e.length; i += 6) {
-            p.cubicTo(gx(x0, u, side, e[i]) + dx, y0 + e[i + 1] * u + dy,
-                    gx(x0, u, side, e[i + 2]) + dx, y0 + e[i + 3] * u + dy,
-                    gx(x0, u, side, e[i + 4]) + dx, y0 + e[i + 5] * u + dy);
-        }
-        p.close();
-    }
-
     private static float gx(float x0, float u, int side, float a) {
         return side < 0 ? x0 + a * u : x0 + (GBA_BW - a) * u;
     }
 
-    /**
-     * A shoulder button into `p`: a crescent on the elliptical corner, its outer edge on the top surface's
-     * edge, about a sixth of W, pointed at both ends. With `innerOnly`, just the edge that meets the shell.
-     * Returns {centre x, centre y, start angle, end angle}.
-     */
-    private float[] gbaShoulder(Path p, float x0, float y0, float u, int side, float dx, float dy, boolean innerOnly) {
-        float rx = GBA_R * u, ry = GBA_BH * u / 2f;
-        float ccx = (side < 0 ? x0 + rx : x0 + GBA_BW * u - rx) + dx, ccy = y0 + ry - GBA_BAND * u + dy;
-        float a1 = side < 0 ? 212f : 274f, a2 = side < 0 ? 266f : 328f, tmax = GBA_BAND * u + 3.2f * u;
-        int n = 40;
+    /** GBA outline into `p`, moved down by `dy` px. */
+    private void gbaOutline(Path p, float x0, float y0, float u, float dy) {
+        float[] a = GBA_END_A, b = GBA_END_B;
+        float t = y0 + dy;
         p.reset();
-        if (!innerOnly) {
-            for (int i = 0; i <= n; i++) {
-                double a = Math.toRadians(a1 + (a2 - a1) * i / (float) n);
-                float x = ccx + (float) Math.cos(a) * rx, y = ccy + (float) Math.sin(a) * ry;
-                if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
-            }
+        p.moveTo(gx(x0, u, -1, a[0]), t + a[1] * u);
+        p.lineTo(gx(x0, u, 1, a[0]), t + a[1] * u);
+        p.cubicTo(gx(x0, u, 1, a[2]), t + a[3] * u, gx(x0, u, 1, a[4]), t + a[5] * u, gx(x0, u, 1, a[6]), t + a[7] * u);
+        p.cubicTo(gx(x0, u, 1, b[2]), t + b[3] * u, gx(x0, u, 1, b[4]), t + b[5] * u, gx(x0, u, 1, b[6]), t + b[7] * u);
+        p.lineTo(gx(x0, u, -1, b[6]), t + b[7] * u);
+        p.cubicTo(gx(x0, u, -1, b[4]), t + b[5] * u, gx(x0, u, -1, b[2]), t + b[3] * u, gx(x0, u, -1, b[0]), t + b[1] * u);
+        p.cubicTo(gx(x0, u, -1, a[4]), t + a[5] * u, gx(x0, u, -1, a[2]), t + a[3] * u, gx(x0, u, -1, a[0]), t + a[1] * u);
+        p.close();
+    }
+
+    private static float bez(float[] s, int axis, float t) {
+        float m = 1 - t;
+        return m * m * m * s[axis] + 3 * m * m * t * s[2 + axis] + 3 * m * t * t * s[4 + axis] + t * t * t * s[6 + axis];
+    }
+
+    /**
+     * A shoulder cap (left side in units, mirrored for the right): its bottom is the seam along the shell's
+     * top edge, from 44 units in, round the corner and down to 20 units; its top is that seam lifted
+     * outward by 4.5 units, so it runs straight across, bends down over the corner and tapers off.
+     * Returns {seam x, seam y, outer x, outer y} as flat arrays of points in units.
+     */
+    private static float[][] gbaCapPoints() {
+        java.util.ArrayList<float[]> sp = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) sp.add(new float[]{44f - i * 2f, 0f});
+        for (int i = 0; i <= 48; i++) {
+            float t = i / 48f, x = bez(GBA_END_A, 0, t), y = bez(GBA_END_A, 1, t);
+            if (y > 20f) break;
+            sp.add(new float[]{x, y});
         }
-        for (int i = n; i >= 0; i--) {
-            float f = i / (float) n;
-            double a = Math.toRadians(a1 + (a2 - a1) * f);
-            float t = tmax * (float) Math.pow(Math.sin(Math.PI * f), 0.85);
-            float x = ccx + (float) Math.cos(a) * (rx - t), y = ccy + (float) Math.sin(a) * (ry - t);
-            if (innerOnly && i == n) p.moveTo(x, y); else p.lineTo(x, y);
+        int n = sp.size();
+        float[] sx = new float[n], sy = new float[n], ox = new float[n], oy = new float[n];
+        for (int i = 0; i < n; i++) {
+            float[] a = sp.get(Math.max(0, i - 1)), b = sp.get(Math.min(n - 1, i + 1)), p = sp.get(i);
+            float tx = b[0] - a[0], ty = b[1] - a[1], len = (float) Math.hypot(tx, ty);
+            if (len == 0) len = 1;
+            float nx = -ty / len, ny = tx / len, f = i / (float) (n - 1); // outward: up on the top, out at the corner
+            float lift = GBA_CAP_LIFT * (f < 0.72f ? 1f : (float) Math.pow(Math.max(0f, 1f - (f - 0.72f) / 0.28f), 0.7));
+            sx[i] = p[0];
+            sy[i] = p[1] - GBA_BAND;
+            ox[i] = p[0] + nx * lift;
+            oy[i] = p[1] - GBA_BAND + ny * lift;
         }
-        if (!innerOnly) p.close();
-        return new float[]{ccx, ccy, a1, a2};
+        return new float[][]{sx, sy, ox, oy};
+    }
+
+    /** The cap outline (or, with `seamOnly`, just its seam) into `p`, moved down by `dy` px. */
+    private void gbaCap(Path p, float[][] cp, float x0, float y0, float u, int side, boolean seamOnly, float dy) {
+        float[] sx = cp[0], sy = cp[1], ox = cp[2], oy = cp[3];
+        int n = sx.length;
+        p.reset();
+        if (seamOnly) {
+            p.moveTo(gx(x0, u, side, sx[0]), y0 + sy[0] * u + dy);
+            for (int i = 1; i < n; i++) p.lineTo(gx(x0, u, side, sx[i]), y0 + sy[i] * u + dy);
+            return;
+        }
+        p.moveTo(gx(x0, u, side, sx[0]), y0 + sy[0] * u + dy);
+        p.lineTo(gx(x0, u, side, sx[0] + 0.6f), y0 + (sy[0] - 0.4f) * u + dy);
+        p.lineTo(gx(x0, u, side, ox[0] + 0.6f), y0 + (oy[0] + 0.6f) * u + dy);
+        for (int i = 0; i < n; i++) p.lineTo(gx(x0, u, side, ox[i]), y0 + oy[i] * u + dy);
+        for (int i = n - 1; i >= 0; i--) p.lineTo(gx(x0, u, side, sx[i]), y0 + sy[i] * u + dy);
+        p.close();
+    }
+
+    /** A hole in the plastic: dark inside, shadowed under its top wall, a light lip on its lower rim. */
+    private void gbaOpening(Canvas c, float l, float t, float r, float b, float rad) {
+        rect.set(l, t + 0.8f, r, b + 0.8f);
+        paint.setColor(0x33FFFFFF);
+        c.drawRoundRect(rect, rad, rad, paint);
+        rect.set(l, t, r, b);
+        paint.setShader(new LinearGradient(0, t, 0, b, 0xFF05050A, 0xFF1A1A29, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, rad, rad, paint);
+        paint.setShader(null);
     }
 
     /** A tiny noise tile, laid over the shell so its soft gradients don't band. */
@@ -616,57 +638,46 @@ final class InsertView extends View {
         return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
     }
 
-    /** The GBA's back, the slot, port, switch, shoulders and panel details; `y0` is the face's top edge. */
+    /** The GBA's back with its slot, port, switch, shoulder caps and panel details; `y0` is the face's top edge. */
     private void drawGbaBack(Canvas c, float cx, float y0, float u, float cw) {
-        float x0 = cx - GBA_BW * u / 2f;
+        float x0 = cx - GBA_BW * u / 2f, x1 = x0 + GBA_BW * u, yb = y0 + GBA_BH * u;
         int ctop = style.consoleTop, cbot = style.consoleBottom;
-        // top surface, seen from slightly above: a lit crescent along the top edge
         paint.setDither(true);
+        // top surface, seen from slightly above: light where it faces up, darker as it turns down into the back
         gbaOutline(path, x0, y0, u, -GBA_BAND * u);
         paint.setShader(new LinearGradient(0, y0 - GBA_BAND * u, 0, y0,
                 new int[]{blend(ctop, 0xFFFFFFFF, 0.42f), blend(ctop, 0xFFFFFFFF, 0.12f), blend(ctop, 0xFF000000, 0.22f)},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         c.drawPath(path, paint);
-        // the recessed centre panel is the face's base: a little darker and flat
+        // the face: one shell, shaded as volume. The rounded ends are the grips: lit on their upper outer
+        // area, darker toward the slightly recessed centre and the bottom. No separate shapes, no lines.
         gbaOutline(path, x0, y0, u, 0f);
         paint.setShader(new LinearGradient(0, y0, 0, y0 + 103f * u,
-                blend(ctop, 0xFF000000, 0.10f), blend(cbot, 0xFF000000, 0.16f), Shader.TileMode.CLAMP));
+                blend(ctop, 0xFF000000, 0.06f), blend(cbot, 0xFF000000, 0.14f), Shader.TileMode.CLAMP));
         c.drawPath(path, paint);
-        paint.setShader(null);
-        c.save();
-        c.clipPath(path);
-        // each grip sits in a soft contact shadow, plus one cast down and to the right (light from the upper left)
-        paint.setMaskFilter(new BlurMaskFilter(10f * u, BlurMaskFilter.Blur.NORMAL));
-        for (int side = -1; side <= 1; side += 2) {
-            gbaEgg(path2, x0, y0, u, side, 0f, 0f);
-            paint.setColor(0x4D000000);
-            c.drawPath(path2, paint);
-            gbaEgg(path2, x0, y0, u, side, 3f * u, 2.5f * u);
-            paint.setColor(0x47000000);
-            c.drawPath(path2, paint);
-        }
-        // grips: lighter hills, both lit from the upper left, fading toward the panel; soft edges, no lines
-        paint.setMaskFilter(new BlurMaskFilter(5.5f * u, BlurMaskFilter.Blur.NORMAL));
-        for (int side = -1; side <= 1; side += 2) {
-            float hx = x0 + (side < 0 ? 22f : 196f) * u, hy = y0 + 46f * u;
-            gbaEgg(path2, x0, y0, u, side, 0f, 0f);
-            paint.setShader(new RadialGradient(hx + 5f * u, hy + 10f * u, 68f * u,
-                    new int[]{blend(ctop, 0xFFFFFFFF, 0.26f), blend(ctop, 0xFFFFFFFF, 0.06f), blend(ctop, 0xFF000000, 0.04f)},
-                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-            c.drawPath(path2, paint);
-        }
-        paint.setMaskFilter(null);
-        // one light from the upper left: the whole shell a touch brighter on the left, darker on the right
-        paint.setShader(new LinearGradient(x0, 0, x0 + GBA_BW * u, 0,
-                new int[]{0x0FFFFFFF, 0x00FFFFFF, 0x14000000}, null, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(x0, 0, x1, 0,
+                new int[]{0, 0, 0x1A000000, 0x1A000000, 0, 0}, new float[]{0f, 0.18f, 0.36f, 0.64f, 0.82f, 1f}, Shader.TileMode.CLAMP));
         c.drawPath(path, paint);
-        paint.setShader(null);
+        paint.setShader(new RadialGradient(x0 + 22f * u, y0 + 46f * u, 82f * u,
+                new int[]{0x42FFFFFF, 0x28FFFFFF, 0x14FFFFFF, 0x06FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+        c.drawPath(path, paint);
+        paint.setShader(new RadialGradient(x0 + 216f * u, y0 + 46f * u, 82f * u,
+                new int[]{0x2EFFFFFF, 0x1CFFFFFF, 0x0EFFFFFF, 0x04FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+        c.drawPath(path, paint);
+        paint.setShader(new LinearGradient(0, y0 + 0.55f * GBA_BH * u, 0, yb,
+                new int[]{0, 0x1A000000, 0x33000000}, null, Shader.TileMode.CLAMP));
+        c.drawPath(path, paint);
+        // one light from the upper left: a touch brighter on the left, darker on the right
+        paint.setShader(new LinearGradient(x0, 0, x1, 0,
+                new int[]{0x0DFFFFFF, 0x00FFFFFF, 0x12000000}, null, Shader.TileMode.CLAMP));
+        c.drawPath(path, paint);
         // fine noise so the soft gradients don't band
-        Bitmap noise = gbaNoise();
-        paint.setShader(new BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        paint.setShader(new BitmapShader(gbaNoise(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
         c.drawPath(path, paint);
         paint.setShader(null);
         // the shell rolls away at the very edge
+        c.save();
+        c.clipPath(path);
         stroke.setColor(0x33000000);
         stroke.setStrokeWidth(4.5f * u);
         c.drawPath(path, stroke);
@@ -675,92 +686,51 @@ final class InsertView extends View {
         stroke.setStrokeWidth(1f);
         c.drawPath(path, stroke);
 
-        // snug slot in the top surface, just behind the back edge
-        float ys = y0 - GBA_SLOT_IN * u;
-        rect.set(cx - cw / 2f - 1.8f * u, ys - 1.6f * u, cx + cw / 2f + 1.8f * u, ys + 0.5f * u);
-        paint.setColor(blend(cbot, 0xFF000000, 0.75f));
-        c.drawRoundRect(rect, 0.8f * u, 0.8f * u, paint);
-        // link port on the top edge beside the cart
-        float px0 = cx + cw / 2f + 9f * u, px1 = cx + cw / 2f + 23f * u;
-        rect.set(px0, y0 - 2.6f * u, px1, y0 + 2.2f * u);
-        paint.setColor(blend(cbot, 0xFF000000, 0.70f));
-        c.drawRoundRect(rect, u, u, paint);
-        rect.set(px0 + 2f * u, y0 - 1.4f * u, px1 - 2f * u, y0 + 0.6f * u);
-        paint.setColor(blend(cbot, 0xFF000000, 0.35f));
-        c.drawRoundRect(rect, 0.4f * u, 0.4f * u, paint);
-        // tiny slider switch near the top-left corner
-        float sx0 = x0 + 53f * u, sx1 = x0 + 66f * u, kx = sx0 + 3.5f * u;
-        rect.set(sx0, y0 - 2.2f * u, sx1, y0 + 1.6f * u);
-        paint.setColor(blend(cbot, 0xFF000000, 0.65f));
-        c.drawRoundRect(rect, u, u, paint);
-        rect.set(kx - 2.4f * u, y0 - 2.8f * u, kx + 2.4f * u, y0 + 1.4f * u);
-        paint.setShader(new LinearGradient(0, y0 - 2.6f * u, 0, y0 + 2f * u, 0xFFD0D0D8, 0xFF80808E, Shader.TileMode.CLAMP));
-        c.drawRoundRect(rect, 0.8f * u, 0.8f * u, paint);
-        paint.setShader(null);
-
-        // shoulders: a soft shadow under each, then a separate grey part on the corner
-        c.save();
-        c.clipPath(path);
-        paint.setMaskFilter(new BlurMaskFilter(3.8f * u, BlurMaskFilter.Blur.NORMAL));
-        paint.setColor(0x73000000);
-        for (int side = -1; side <= 1; side += 2) {
-            gbaShoulder(path2, x0, y0, u, side, -side * 0.8f * u, 1.6f * u, false);
-            c.drawPath(path2, paint);
-        }
-        paint.setMaskFilter(null);
-        c.restore();
-        for (int side = -1; side <= 1; side += 2) {
-            float[] s = gbaShoulder(path2, x0, y0, u, side, 0f, 0f, false);
-            paint.setShader(new LinearGradient(0, y0 - GBA_BAND * u, 0, y0 + 34f * u, 0xFFD4D4DC, 0xFF9A9AA8, Shader.TileMode.CLAMP));
-            c.drawPath(path2, paint);
-            paint.setShader(null);
-            stroke.setColor(0x4D000000); // fine dark edge against the background
-            stroke.setStrokeWidth(Math.max(1f, 0.35f * u));
+        // moulded details on the centre: a soft ridge under the slot, a shallow recess around the sticker
+        for (int pass = 0; pass < 2; pass++) {
+            float o = pass * u;
+            path2.reset();
+            path2.moveTo(cx - 48f * u, y0 + 28f * u + o);
+            path2.cubicTo(cx - 20f * u, y0 + 31.5f * u + o, cx + 20f * u, y0 + 31.5f * u + o, cx + 48f * u, y0 + 28f * u + o);
+            stroke.setColor(pass == 0 ? 0x38000000 : 0x1AFFFFFF);
+            stroke.setStrokeWidth(0.7f * u);
             c.drawPath(path2, stroke);
-            // darker underside along the edge that meets the shell
-            c.save();
-            c.clipPath(path2);
-            gbaShoulder(path3, x0, y0, u, side, 0f, 0f, true);
-            stroke.setColor(0x80292938);
-            stroke.setStrokeWidth(4.2f * u);
-            c.drawPath(path3, stroke);
-            c.restore();
-            // the seam where it meets the shell
-            stroke.setColor(0xA6000000);
-            stroke.setStrokeWidth(Math.max(1f, 0.5f * u));
-            c.drawPath(path3, stroke);
-            // thin light catch on its top face
-            float lrx = GBA_R * u - 0.9f * u, lry = GBA_BH * u / 2f - 0.9f * u;
-            path3.reset();
-            for (int i = 0; i <= 30; i++) {
-                double a = Math.toRadians(s[2] + 10f + (s[3] - s[2] - 20f) * i / 30f);
-                float x = s[0] + (float) Math.cos(a) * lrx, y = s[1] + (float) Math.sin(a) * lry;
-                if (i == 0) path3.moveTo(x, y); else path3.lineTo(x, y);
-            }
-            stroke.setColor(0x61FFFFFF);
-            stroke.setStrokeWidth(0.6f * u);
-            c.drawPath(path3, stroke);
         }
-
-        // small sticker and a few tiny screws on the centre panel
-        float kx0 = cx - 17f * u, ky0 = y0 + 60f * u, kx1 = cx + 17f * u, ky1 = y0 + 71f * u;
+        float rx0 = cx - 34f * u, ry0 = y0 + 50f * u, rx1 = cx + 34f * u, ry1 = y0 + 80f * u, rr = 6f * u;
+        rect.set(rx0, ry0, rx1, ry1);
+        paint.setColor(0x0D000000);
+        c.drawRoundRect(rect, rr, rr, paint);
+        path2.reset();
+        path2.addRoundRect(rect, rr, rr, Path.Direction.CW);
+        c.save();
+        c.clipPath(path2);
+        rect.set(rx0 - u, ry0 - u, rx1 - u, ry1 - u);
+        stroke.setColor(0x4D000000); // shadow under the recess's top and left walls
+        stroke.setStrokeWidth(2.4f * u);
+        c.drawRoundRect(rect, rr, rr, stroke);
+        c.restore();
+        rect.set(rx0, ry0, rx1, ry1);
+        stroke.setColor(0x17FFFFFF);
+        stroke.setStrokeWidth(0.6f * u);
+        c.drawRoundRect(rect, rr, rr, stroke);
+        float kx0 = cx - 17f * u, ky0 = y0 + 59f * u, kx1 = cx + 17f * u, ky1 = y0 + 71f * u;
         rect.set(kx0, ky0, kx1, ky1);
         paint.setShader(new LinearGradient(kx0, ky0, kx1, ky1,
-                blend(ctop, 0xFFFFFFFF, 0.36f), blend(ctop, 0xFFFFFFFF, 0.24f), Shader.TileMode.CLAMP));
+                blend(ctop, 0xFFFFFFFF, 0.34f), blend(ctop, 0xFFFFFFFF, 0.22f), Shader.TileMode.CLAMP));
         c.drawRoundRect(rect, 1.2f * u, 1.2f * u, paint);
         paint.setShader(null);
         paint.setColor(0x24000000);
         float[] lines = {20f, 26f, 16f};
         for (int i = 0; i < lines.length; i++) {
-            float ly = ky0 + 2.3f * u + i * 2.3f * u;
+            float ly = ky0 + 2.6f * u + i * 2.3f * u;
             c.drawRect(kx0 + 2.6f * u, ly, kx0 + (2.6f + lines[i]) * u, ly + 0.7f * u, paint);
         }
         gbaScrew(c, cx - 44f * u, y0 + 20f * u, 0.85f * u);
         gbaScrew(c, cx + 44f * u, y0 + 20f * u, 0.85f * u);
-        gbaScrew(c, cx - 44f * u, y0 + 80f * u, 0.85f * u);
-        gbaScrew(c, cx + 44f * u, y0 + 80f * u, 0.85f * u);
-        // battery door: inside the shell, half the width, rounded corners, its bottom a little above the body's
-        float bx0 = cx - 60f * u, bx1 = cx + 60f * u, by0 = y0 + 97f * u, by1 = y0 + 135f * u, br = 5f * u;
+        gbaScrew(c, cx - 44f * u, y0 + 96f * u, 0.85f * u);
+        gbaScrew(c, cx + 44f * u, y0 + 96f * u, 0.85f * u);
+        // battery door: 40% of the width, low, inside the shell
+        float bx0 = cx - 50f * u, bx1 = cx + 50f * u, by0 = y0 + 108f * u, by1 = y0 + 137f * u, br = 5f * u;
         for (int pass = 0; pass < 2; pass++) {
             float off = pass == 0 ? 0f : 1f;
             rect.set(bx0, by0 + off, bx1, by1 + off);
@@ -771,6 +741,66 @@ final class InsertView extends View {
         rect.set(cx - 7f * u, by0 + 1.6f * u, cx + 7f * u, by0 + 4.4f * u);
         paint.setColor(0x29000000);
         c.drawRoundRect(rect, 1.2f * u, 1.2f * u, paint);
+
+        // snug slot, link port and power switch: real openings in the plastic
+        float ys = y0 - GBA_SLOT_IN * u;
+        gbaOpening(c, cx - cw / 2f - 1.8f * u, ys - 1.6f * u, cx + cw / 2f + 1.8f * u, ys + 0.5f * u, 0.8f * u);
+        float px0 = cx + cw / 2f + 9f * u, px1 = cx + cw / 2f + 23f * u;
+        gbaOpening(c, px0, y0 - 2.4f * u, px1, y0 + 1.6f * u, u);
+        rect.set(px0 + 2.2f * u, y0 - 1.2f * u, px1 - 2.2f * u, y0 + 0.2f * u);
+        paint.setShader(new LinearGradient(0, y0 - 1.2f * u, 0, y0 + 0.2f * u, 0xFF4D4D5C, 0xFF292933, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, 0.4f * u, 0.4f * u, paint);
+        paint.setShader(null);
+        paint.setColor(0x8CD9B866);
+        for (int i = 0; i < 5; i++) {
+            float pxi = px0 + 3.4f * u + i * 1.6f * u;
+            c.drawRect(pxi, y0 - 0.9f * u, pxi + 0.7f * u, y0 - 0.3f * u, paint);
+        }
+        float sx0 = x0 + 56f * u, sx1 = x0 + 70f * u, kx = sx0 + 3.6f * u;
+        gbaOpening(c, sx0, y0 - 2f * u, sx1, y0 + 1.4f * u, u);
+        rect.set(kx - 1.4f * u, y0 - 1.6f * u, kx + 3.4f * u, y0 + 1.2f * u);
+        paint.setColor(0x73000000); // the knob's shadow in the slot
+        c.drawRoundRect(rect, 0.7f * u, 0.7f * u, paint);
+        rect.set(kx - 2.2f * u, y0 - 3f * u, kx + 2.2f * u, y0 + u);
+        paint.setShader(new LinearGradient(0, y0 - 3f * u, 0, y0 + u, 0xFFDADAE2, 0xFF7C7C8A, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, 0.7f * u, 0.7f * u, paint);
+        paint.setShader(null);
+        stroke.setColor(0x8CFFFFFF);
+        stroke.setStrokeWidth(0.4f * u);
+        c.drawLine(kx - 1.6f * u, y0 - 2.7f * u, kx + 1.6f * u, y0 - 2.7f * u, stroke);
+
+        // shoulder caps: separate grey parts sitting on the top edge, a soft shadow under each
+        float[][] cp = gbaCapPoints();
+        paint.setColor(0x4D000000);
+        for (int side = -1; side <= 1; side += 2) {
+            gbaCap(path2, cp, x0, y0, u, side, false, 1.2f * u);
+            c.drawPath(path2, paint);
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            gbaCap(path2, cp, x0, y0, u, side, false, 0f);
+            paint.setShader(new LinearGradient(0, y0 - (GBA_BAND + GBA_CAP_LIFT) * u, 0, y0 + 14f * u,
+                    0xFFDCDCE4, 0xFF9898A6, Shader.TileMode.CLAMP));
+            c.drawPath(path2, paint);
+            paint.setShader(null);
+            stroke.setColor(0x59000000);
+            stroke.setStrokeWidth(Math.max(1f, 0.3f * u));
+            c.drawPath(path2, stroke);
+            c.save();
+            c.clipPath(path2);
+            gbaCap(path3, cp, x0, y0, u, side, true, 0f); // darker underside along the seam
+            stroke.setColor(0x73242433);
+            stroke.setStrokeWidth(2.6f * u);
+            c.drawPath(path3, stroke);
+            gbaCap(path3, cp, x0, y0, u, side, true, -3f * u); // light along its top
+            stroke.setColor(0x73FFFFFF);
+            stroke.setStrokeWidth(0.6f * u);
+            c.drawPath(path3, stroke);
+            c.restore();
+            gbaCap(path3, cp, x0, y0, u, side, true, 0f); // the seam where it meets the shell
+            stroke.setColor(0xA6000000);
+            stroke.setStrokeWidth(Math.max(1f, 0.45f * u));
+            c.drawPath(path3, stroke);
+        }
     }
 
     /** A tri-wing screw head: recessed ring, metal head, three slots. */
