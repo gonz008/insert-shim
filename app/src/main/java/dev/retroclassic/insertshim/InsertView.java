@@ -1025,14 +1025,18 @@ final class InsertView extends View {
         RectF focus = labelRect, logoArea = labelRect;
         float focusBottomR = lr;
         if (kind == BACK && !back) {
-            // the GBA cart's top handle, above the label: the only part left out once it's in
-            stroke.setStrokeWidth(Math.max(1f, h * 0.018f));
-            for (int i = 0; i < 3; i++) {
-                float gy = r.top + h * (0.07f + i * 0.045f);
-                stroke.setColor(0x47000000);
-                c.drawLine(r.left + w * 0.20f, gy, r.right - w * 0.20f, gy, stroke);
-                stroke.setColor(0x38FFFFFF);
-                c.drawLine(r.left + w * 0.20f, gy + h * 0.016f, r.right - w * 0.20f, gy + h * 0.016f, stroke);
+            // the GBA cart's top handle, above the label (the only part left out once it's in): one ledge
+            // across it that rises in a gentle arc in the middle, a finger rest
+            float gy = r.top + h * 0.145f, rise = h * 0.05f, gcx = r.centerX();
+            for (int pass = 0; pass < 2; pass++) {
+                float dy = pass == 0 ? 0f : -h * 0.02f;
+                path2.reset();
+                path2.moveTo(r.left + w * 0.04f, gy + dy);
+                path2.cubicTo(gcx - w * 0.20f, gy + dy, gcx - w * 0.15f, gy - rise + dy, gcx, gy - rise + dy);
+                path2.cubicTo(gcx + w * 0.15f, gy - rise + dy, gcx + w * 0.20f, gy + dy, r.right - w * 0.04f, gy + dy);
+                stroke.setColor(pass == 0 ? 0x61000000 : 0x73FFFFFF);
+                stroke.setStrokeWidth(Math.max(1f, h * (pass == 0 ? 0.022f : 0.014f)));
+                c.drawPath(path2, stroke);
             }
         }
         if (art != null) {
