@@ -17,12 +17,13 @@ import android.view.WindowManager;
 final class LaunchCover implements InsertView.Listener {
     private static final long FADE_MS = 320;
     private static final long MAX_LIFE_MS = 12000;
+    private static final long PID_WAIT_MS = 2500;
 
     private final Context context;
     private final WindowManager wm;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final String pkg;
-    private final int pid;
+    private int pid; // -1 until the process has started (early cover)
     private final long t0;
 
     private View cover;
@@ -68,7 +69,31 @@ final class LaunchCover implements InsertView.Listener {
             return;
         }
         main.postDelayed(this::end, MAX_LIFE_MS);
+        if (pid > 0) {
+            identify();
+        } else {
+            // Early cover: if no process start follows, it was a resume after all.
+            main.postDelayed(() -> {
+                if (this.pid <= 0 && !ended) {
+                    Diag.log("no process start followed: lifting the early cover");
+                    fadeOut(0);
+                }
+            }, PID_WAIT_MS);
+        }
+    }
 
+    boolean waitingFor(String pkg) {
+        return !ended && pid <= 0 && this.pkg.equals(pkg);
+    }
+
+    /** Main thread: the process for an early cover has started. */
+    void attachPid(int pid) {
+        if (ended || this.pid > 0) return;
+        this.pid = pid;
+        identify();
+    }
+
+    private void identify() {
         Thread t = new Thread(() -> {
             Identify.Result r = Identify.run(romWatch, pid, t0);
             String plat = ShimLogic.inferPlatform(r.rom);
