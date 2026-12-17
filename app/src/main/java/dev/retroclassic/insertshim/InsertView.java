@@ -37,6 +37,7 @@ final class InsertView extends View {
     private final ShimLogic.Style style;
     private final String title;
     private final Bitmap art;
+    private final Bitmap logo;
     private final Listener listener;
 
     private long start = -1;
@@ -50,6 +51,7 @@ final class InsertView extends View {
     private final RectF rect = new RectF();
     private final RectF cartRect = new RectF();
     private final RectF shadowRect = new RectF();
+    private final RectF logoDst = new RectF();
     private final RectF labelRect = new RectF();
     private final Path path = new Path();
     private final Rect src = new Rect();
@@ -57,11 +59,12 @@ final class InsertView extends View {
     private StaticLayout labelLayout;
     private float labelLayoutWidth = -1;
 
-    InsertView(Context context, ShimLogic.Style style, String title, Bitmap art, Listener listener) {
+    InsertView(Context context, ShimLogic.Style style, String title, Bitmap art, Bitmap logo, Listener listener) {
         super(context);
         this.style = style;
         this.title = title == null ? "" : title;
         this.art = art;
+        this.logo = logo;
         this.listener = listener;
         stroke.setStyle(Paint.Style.STROKE);
         labelText.setColor(0xFF1A1A1E);
@@ -206,9 +209,33 @@ final class InsertView extends View {
         float left = w * 0.10f, right = w * 0.90f;
         float r = h * 0.03f;
         rect.set(left, slotY, right, h * 1.05f);
-        paint.setShader(new LinearGradient(0, slotY, 0, h, 0xFF3A3B44, 0xFF1A1B20, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, slotY, 0, h, style.consoleTop, style.consoleBottom, Shader.TileMode.CLAMP));
         c.drawRoundRect(rect, r, r, paint);
         paint.setShader(null);
+
+        // recessed deck around the slot
+        float deckW = mediaWidth * 1.45f, deckH = h * 0.07f;
+        rect.set(w / 2f - deckW / 2f, slotY + h * 0.006f, w / 2f + deckW / 2f, slotY + deckH);
+        paint.setColor(blend(style.consoleTop, 0xFF000000, 0.12f));
+        c.drawRoundRect(rect, deckH * 0.3f, deckH * 0.3f, paint);
+
+        // a groove across the face
+        paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.25f));
+        c.drawRect(left + r, slotY + h * 0.135f, right - r, slotY + h * 0.135f + Math.max(2, h * 0.004f), paint);
+
+        // slider switches on the left of the face
+        for (int i = 0; i < style.buttons; i++) {
+            float bw = w * 0.075f, bh = h * 0.026f;
+            float bx = left + w * 0.07f + i * (bw + w * 0.035f), by = slotY + h * 0.07f;
+            rect.set(bx - h * 0.006f, by - h * 0.006f, bx + bw + h * 0.006f, by + bh + h * 0.006f);
+            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.30f));
+            c.drawRoundRect(rect, bh, bh, paint);
+            rect.set(bx, by, bx + bw, by + bh);
+            paint.setColor(style.consoleAccent);
+            c.drawRoundRect(rect, bh / 2f, bh / 2f, paint);
+            paint.setColor(0x33FFFFFF);
+            c.drawRect(bx + bw * 0.15f, by + bh * 0.2f, bx + bw * 0.85f, by + bh * 0.35f, paint);
+        }
 
         // top highlight
         paint.setColor(0x40FFFFFF);
@@ -287,7 +314,28 @@ final class InsertView extends View {
             }
         }
 
+        // vertical grip grooves on both lower sides
+        if (style.sideGrips) {
+            stroke.setColor(style.accent);
+            stroke.setStrokeWidth(Math.max(2, w * 0.012f));
+            float gy0 = r.top + h * (style.labelB + 0.08f), gy1 = r.bottom - h * 0.08f;
+            for (int i = 0; i < 4; i++) {
+                float gx = r.left + w * (0.05f + i * 0.025f);
+                c.drawLine(gx, gy0, gx, gy1, stroke);
+                gx = r.right - w * (0.05f + i * 0.025f);
+                c.drawLine(gx, gy0, gx, gy1, stroke);
+            }
+        }
+
         // label
+        if (style.labelWell) {
+            float inset = Math.min(w, h) * 0.035f;
+            shadowRect.set(r.left + w * style.labelL - inset, r.top + h * style.labelT - inset,
+                    r.left + w * style.labelR + inset, r.top + h * style.labelB + inset);
+            paint.setColor(style.accent);
+            float wr = Math.min(w, h) * 0.05f;
+            c.drawRoundRect(shadowRect, wr, wr, paint);
+        }
         labelRect.set(r.left + w * style.labelL, r.top + h * style.labelT,
                 r.left + w * style.labelR, r.top + h * style.labelB);
         float lr = style.pixel ? 0 : Math.min(w, h) * 0.03f;
@@ -299,6 +347,7 @@ final class InsertView extends View {
             path.addRoundRect(labelRect, lr, lr, Path.Direction.CW);
             c.clipPath(path);
             drawCenterCrop(c, art, labelRect);
+            if (logo != null) drawLogo(c, logo, labelRect);
             c.restore();
         } else {
             drawLabelText(c, labelRect, style.pixel ? 0xFFFFF1E8 : 0xFF1A1A1E);
@@ -335,6 +384,10 @@ final class InsertView extends View {
         c.drawRect(rect, paint);
         if (art != null) {
             drawCenterCrop(c, art, rect);
+            if (logo != null) {
+                labelRect.set(cx - labelR * 0.62f, cy - labelR * 0.92f, cx + labelR * 0.62f, cy - radius * 0.36f);
+                drawLogo(c, logo, labelRect);
+            }
         } else {
             labelRect.set(cx - labelR * 0.80f, cy - labelR * 0.95f, cx + labelR * 0.80f, cy - radius * 0.34f);
             drawLabelText(c, labelRect, 0xFF1A1A1E);
@@ -368,6 +421,20 @@ final class InsertView extends View {
         int sx = (int) ((bw - sw) / 2), sy = (int) ((bh - sh) / 2);
         src.set(sx, sy, sx + (int) sw, sy + (int) sh);
         c.drawBitmap(b, src, dst, bitmapPaint);
+    }
+
+    /** Logo fitted inside the label, with a soft dark backing so it reads on any art. */
+    private void drawLogo(Canvas c, Bitmap b, RectF area) {
+        float maxW = area.width() * 0.82f, maxH = area.height() * 0.62f;
+        float scale = Math.min(maxW / b.getWidth(), maxH / b.getHeight());
+        float lw = b.getWidth() * scale, lh = b.getHeight() * scale;
+        float cxl = area.centerX(), cyl = area.centerY();
+        paint.setShader(new RadialGradient(cxl, cyl, Math.max(lw, lh) * 0.7f, 0x88000000, 0x00000000, Shader.TileMode.CLAMP));
+        c.drawRect(area, paint);
+        paint.setShader(null);
+        logoDst.set(cxl - lw / 2f, cyl - lh / 2f, cxl + lw / 2f, cyl + lh / 2f);
+        src.set(0, 0, b.getWidth(), b.getHeight());
+        c.drawBitmap(b, src, logoDst, bitmapPaint);
     }
 
     private void drawLabelText(Canvas c, RectF r, int color) {

@@ -16,6 +16,7 @@ final class ArtFinder {
     private ArtFinder() {}
 
     private static final String[] ROOTS = {
+            "/storage/emulated/0/Cocoon Data/downloaded_media",
             "/storage/emulated/0/Cocoon/downloaded_media",
             "/storage/emulated/0/Cocoon/media",
             "/storage/emulated/0/ES-DE/downloaded_media",
@@ -23,14 +24,49 @@ final class ArtFinder {
     private static final int MAX_DEPTH = 6;
     private static final int MAX_ENTRIES = 6000;
 
-    static Bitmap find(String romPath, String explicitArt, long budgetMs) {
+    /** The label picture, plus the game's logo when the picture is logo-less hero art. */
+    static final class Art {
+        Bitmap picture;
+        Bitmap logo;
+    }
+
+    static Art find(String romPath, String explicitArt, long budgetMs) {
+        Art art = new Art();
         if (explicitArt != null) {
-            Bitmap b = decode(new File(explicitArt));
-            if (b != null) return b;
+            art.picture = decode(new File(explicitArt));
+            if (art.picture != null) return art;
         }
+        File pic = locate(romPath, budgetMs);
+        if (pic == null) return art;
+        art.picture = decode(pic);
+        if (art.picture != null && pic.getPath().toLowerCase(Locale.ROOT).contains("/hero/")) {
+            File platformDir = pic.getParentFile() == null ? null : pic.getParentFile().getParentFile();
+            if (platformDir != null) art.logo = decode(matchIn(new File(platformDir, "logo"), romPath));
+        }
+        return art;
+    }
+
+    /** Looks only in one folder, for a file matching the ROM by name or title. */
+    private static File matchIn(File dir, String romPath) {
+        File[] files = dir.listFiles();
+        if (files == null) return null;
+        String base = ShimLogic.baseName(romPath).toLowerCase(Locale.ROOT);
+        String key = ShimLogic.matchKey(romPath);
+        File loose = null;
+        for (File f : files) {
+            if (!f.isFile()) continue;
+            String stem = ShimLogic.baseName(f.getName()).toLowerCase(Locale.ROOT);
+            if (stem.equals(base)) return f;
+            if (loose == null && ShimLogic.matchKey(f.getName()).equals(key)) loose = f;
+        }
+        return loose;
+    }
+
+    private static File locate(String romPath, long budgetMs) {
         if (romPath == null) return null;
         String base = ShimLogic.baseName(romPath).toLowerCase(Locale.ROOT);
         if (base.isEmpty()) return null;
+        String baseKey = ShimLogic.matchKey(romPath);
 
         long deadline = SystemClock.uptimeMillis() + budgetMs;
         File best = null;
@@ -68,18 +104,22 @@ final class ArtFinder {
                     if (dot <= 0) continue;
                     String ext = name.substring(dot + 1);
                     if (!(ext.equals("png") || ext.equals("jpg") || ext.equals("jpeg") || ext.equals("webp"))) continue;
-                    if (!name.substring(0, dot).equals(base)) continue;
-                    int score = score(f.getPath().toLowerCase(Locale.ROOT));
+                    String stem = name.substring(0, dot);
+                    int nameScore;
+                    if (stem.equals(base)) nameScore = 2;                       // same file name as the ROM
+                    else if (ShimLogic.matchKey(stem).equals(baseKey)) nameScore = 1; // same title, different tags
+                    else continue;
+                    int score = score(f.getPath().toLowerCase(Locale.ROOT)) + nameScore;
                     if (score > bestScore) {
                         bestScore = score;
                         best = f;
                     }
                 }
-                if (bestScore >= 3) break;
+                if (bestScore >= 6) break;
             }
-            if (bestScore >= 3) break;
+            if (bestScore >= 6) break;
         }
-        return best == null ? null : decode(best);
+        return best;
     }
 
     private static String[] append(String[] a, String s) {
@@ -89,13 +129,17 @@ final class ArtFinder {
         return out;
     }
 
+    /** Cocoon folders: hero (wide art, preferred), icon (box-art style), then title screen. */
     private static int score(String p) {
         int s = 0;
+        if (p.contains("/hero/")) s += 4;
+        if (p.contains("/icon/")) s += 3;
+        if (p.contains("/screenshot_title/")) s += 1;
         if (p.contains("cover") || p.contains("box")) s += 3;
         if (p.contains("2d")) s += 1;
         if (p.contains("3d")) s -= 1;
         String[] bad = {"screenshot", "snap", "titlescreen", "marquee", "wheel", "logo", "fanart",
-                "video", "background", "hero", "physical", "miximage"};
+                "video", "background", "physical", "miximage", "screenshot_gameplay"};
         for (String b : bad) if (p.contains(b)) s -= 2;
         return s;
     }

@@ -51,10 +51,17 @@ public final class ShimLogicTest {
         eq("title only tags", "(USA)", ShimLogic.titleFromPath("/r/(USA).nes"));
         eq("basename", "mslug3", ShimLogic.baseName("/r/neogeomvs/mslug3.zip"));
 
+        // Art matching
+        eq("match tags", ShimLogic.matchKey("/r/snes/Mega Man X (USA).sfc"), ShimLogic.matchKey("Mega Man X.png"));
+        eq("match case", ShimLogic.matchKey("mega_man_x.sfc"), ShimLogic.matchKey("Mega Man X (USA) (Rev 1).jpg"));
+        eq("no false match", false, ShimLogic.matchKey("Mega Man X2.png").equals(ShimLogic.matchKey("Mega Man X.sfc")));
+
         // Styles
         eq("psx disc", ShimLogic.Media.DISC, ShimLogic.styleFor("psx").media);
         eq("nes cart", ShimLogic.Media.CART, ShimLogic.styleFor("nes").media);
         eq("unknown cart", ShimLogic.Media.CART, ShimLogic.styleFor(null).media);
+        eq("snes grips", true, ShimLogic.styleFor("snes").sideGrips);
+        eq("snes buttons", 2, ShimLogic.styleFor("snes").buttons);
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

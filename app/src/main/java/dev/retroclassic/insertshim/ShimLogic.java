@@ -192,6 +192,11 @@ public final class ShimLogic {
         return t.isEmpty() ? base : t;
     }
 
+    /** Loose key for matching art to a ROM: title without tags, letters and digits only. */
+    public static String matchKey(String pathOrName) {
+        return normalize(titleFromPath(pathOrName));
+    }
+
     // ------------------------------------------------------------------ looks
 
     public enum Media { CART, DISC }
@@ -212,6 +217,22 @@ public final class ShimLogic {
             this.labelL = labelL; this.labelT = labelT; this.labelR = labelR; this.labelB = labelB;
             this.ridges = ridges; this.roundTop = roundTop; this.pixel = pixel;
         }
+
+        // Console and detail options (defaults: dark console, plain cart).
+        public int consoleTop = 0xFF3A3B44, consoleBottom = 0xFF1A1B20, consoleAccent = 0xFF55555E;
+        public int buttons = 0;           // slider switches on the console face
+        public boolean sideGrips = false; // vertical grip grooves on the cart's lower sides
+        public boolean labelWell = false; // recessed frame around the label
+
+        Style console(int top, int bottom, int accent, int buttons) {
+            this.consoleTop = top; this.consoleBottom = bottom; this.consoleAccent = accent; this.buttons = buttons;
+            return this;
+        }
+
+        Style details(boolean sideGrips, boolean labelWell) {
+            this.sideGrips = sideGrips; this.labelWell = labelWell;
+            return this;
+        }
     }
 
     private static final int CREAM = 0xFFEDE6D6;
@@ -229,7 +250,8 @@ public final class ShimLogic {
         if (platform == null) platform = "";
         switch (platform) {
             case "nes": return cart(0xFF8E8E92, 0xFF5E5E64, 120, 136, 0.04f, 0.12f, 0.16f, 0.88f, 0.74f, 6, false);
-            case "snes": return cart(0xFF9C9CA6, 0xFF6C6C78, 140, 100, 0.10f, 0.15f, 0.12f, 0.85f, 0.64f, 4, true);
+            case "snes": return cart(0xFFB9B9C1, 0xFF8A8A94, 140, 104, 0.06f, 0.13f, 0.09f, 0.87f, 0.58f, 0, true)
+                    .console(0xFFD3D3D9, 0xFF9C9CA4, 0xFF7C6CB4, 2).details(true, true);
             case "gb": return cart(0xFF7E7E84, 0xFF55555C, 74, 82, 0.06f, 0.12f, 0.20f, 0.88f, 0.72f, 3, false);
             case "gbc": return cart(0xFF2F2F37, 0xFF1C1C22, 74, 82, 0.06f, 0.12f, 0.20f, 0.88f, 0.72f, 3, false);
             case "gba": return cart(0xFF6F6F76, 0xFF4A4A52, 88, 58, 0.08f, 0.12f, 0.12f, 0.88f, 0.66f, 0, false);
