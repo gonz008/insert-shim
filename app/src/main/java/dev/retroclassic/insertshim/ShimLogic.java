@@ -365,8 +365,8 @@ public final class ShimLogic {
             // Widescreen handheld: small landscape cart; indigo body.
             case "gba": return cart(0xFF7C7C84, 0xFF55555D, 88, 58, 0.08f, 0.10f, 0.10f, 0.90f, 0.62f, 0, false)
                     .details(false, true)
-                    .console(0xFF5A57B8, 0xFF46449E, 0xFFA9A4D8, 2).layout(Style.LANDSCAPE).model(Style.GBA)
-                    .screen(0xFF1E1E26, 0xFF22252B, 0xFFDCE6F0).led(GREEN);
+                    .console(0xFF5452B4, 0xFF3E3C92, 0xFFB4AEE0, 2).layout(Style.LANDSCAPE).model(Style.GBA)
+                    .screen(0xFF24232E, 0xFF22252B, 0xFFDCE6F0).led(GREEN);
             // Colour handheld, black and wide: blue buttons.
             case "gg": return cart(0xFF1D1D20, 0xFF3A3A41, 82, 66, 0.06f, 0.10f, 0.12f, 0.90f, 0.68f, 0, false)
                     .details(false, true)
