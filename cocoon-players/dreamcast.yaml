@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Dreamcast
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Dreamcast
+
+players:
+  - name: Insert Shim
+    id: dreamcast.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: dreamcast
+    files: [7z, bin, cdi, chd, cue, gdi, m3u, zip]

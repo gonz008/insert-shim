@@ -1,0 +1,14 @@
+# Cocoon custom player: Insert Shim for Sony PlayStation
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# PlayStation is sent as a URI so multi-file .cue/.bin games keep working.
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Sony PlayStation
+
+players:
+  - name: Insert Shim
+    id: psx.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM, as: uri }
+    extras:
+      PLATFORM: psx
+    files: [chd, cue, m3u, pbp, iso, img]

@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Game Boy
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Game Boy
+
+players:
+  - name: Insert Shim
+    id: gb.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: gb
+    files: [dmg, gb, gbc, zip, 7z]
