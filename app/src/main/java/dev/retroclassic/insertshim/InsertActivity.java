@@ -122,6 +122,7 @@ public class InsertActivity extends Activity implements InsertView.Listener {
     private void launchAndFinish() {
         if (cancelled || isFinishing() || isDestroyed()) return;
         if (!game.preview) {
+            Cover.show(this); // hides the emulator's white start screen
             try {
                 Launcher.start(this, game);
                 Session.remember(this, game);

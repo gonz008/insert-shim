@@ -3,6 +3,8 @@
 
     <!-- Reads ROM paths, box art, and serves files to DuckStation / PICO-8 -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- A black cover over the emulator's white start screen -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

@@ -92,9 +92,11 @@ public class MainActivity extends Activity {
         root.setText("Allow root (closes RetroArch between games)");
         root.setOnClickListener(v -> new Thread(() -> {
             boolean ok = AppCloser.run("id");
+            // With root, also allow the black cover that hides RetroArch's white start screen.
+            if (ok) AppCloser.run("appops set " + getPackageName() + " SYSTEM_ALERT_WINDOW allow");
             runOnUiThread(() -> {
                 rootOk = ok;
-                Toast.makeText(this, ok ? "Root allowed. RetroArch will be closed before each new game."
+                Toast.makeText(this, ok ? "Root allowed. RetroArch will be closed before each new game, and its white start screen covered."
                         : "Root wasn't granted. Allow Insert Shim in Magisk, then try again.", Toast.LENGTH_LONG).show();
                 refreshStatus();
             });
@@ -143,6 +145,7 @@ public class MainActivity extends Activity {
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
         s.append("Root: ").append(rootOk == null ? "not tested yet" : (rootOk ? "allowed" : "not allowed")).append('\n');
+        s.append("White-flash cover: ").append(Cover.allowed(this) ? "on" : "off (tap Allow root)").append('\n');
         s.append("PICO-8 wrapper: ").append(Launcher.isInstalled(pm, Launcher.PICO8_PACKAGE) ? "installed" : "not found").append('\n');
         s.append("\nIn Cocoon: Settings > Library & data > Platforms > Custom players, press Y, "
                 + "pick the system and Insert Shim, and send the game as a path.");
