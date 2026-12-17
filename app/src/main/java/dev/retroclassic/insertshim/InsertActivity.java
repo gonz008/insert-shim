@@ -28,9 +28,25 @@ public class InsertActivity extends Activity implements InsertView.Listener {
             return;
         }
 
-        // Close the emulator's previous session while the animation plays.
         if (!game.preview) {
             String pkg = Launcher.packageFor(getPackageManager(), game.target);
+
+            // Cocoon's resume (double-press Home) relaunches the shim with the same game:
+            // bring the running game back, with no animation and no restart.
+            if (pkg != null && Session.isResume(this, game, pkg)) {
+                try {
+                    Launcher.start(this, game, true);
+                    Session.remember(this, game);
+                } catch (Launcher.LaunchError e) {
+                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+                done = true;
+                finish();
+                overridePendingTransition(0, 0);
+                return;
+            }
+
+            // A new game: close the emulator's previous session while the animation plays.
             if (pkg != null) closer = new AppCloser(pkg);
         }
 
@@ -102,7 +118,9 @@ public class InsertActivity extends Activity implements InsertView.Listener {
         if (!game.preview) {
             try {
                 Launcher.start(this, game);
+                Session.remember(this, game);
             } catch (Launcher.LaunchError e) {
+                Session.forget(this);
                 Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
             }
         }

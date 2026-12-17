@@ -46,6 +46,35 @@ final class AppCloser {
         r.run();
     }
 
+    /**
+     * Whether the package has a live process: TRUE or FALSE when root answered,
+     * null when root isn't available (then the caller can't tell).
+     */
+    static Boolean isRunning(String pkg) {
+        Process p = null;
+        try {
+            p = new ProcessBuilder("su", "-c", "pidof " + pkg + " >/dev/null && echo RUNNING || echo STOPPED")
+                    .redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            if (!p.waitFor(3, TimeUnit.SECONDS)) {
+                p.destroy();
+                return null;
+            }
+            byte[] buf = new byte[64];
+            int n = p.getInputStream().read(buf);
+            String out = n > 0 ? new String(buf, 0, n).trim() : "";
+            if (out.endsWith("RUNNING")) return Boolean.TRUE;
+            if (out.endsWith("STOPPED")) return Boolean.FALSE;
+            return null;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (p != null) {
+                try { p.getInputStream().close(); } catch (Exception ignored) { }
+            }
+        }
+    }
+
     /** True if the command ran as root and succeeded. */
     static boolean run(String command) {
         Process p = null;
