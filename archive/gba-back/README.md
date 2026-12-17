@@ -1,7 +1,7 @@
 # GBA back view (archived Dec 17, 2026)
 
 The GBA insert animation as it looked from the back of the console, before the switch to the front view.
-Final app version with this look: v0.3.41 (git tag `gba-back-final`).
+Final app version with this look: v0.3.41 (branch `archive-gba-back`). In the app the back view can be brought back by setting `GBA_SHOW_BACK = true` in InsertView.
 
 - `GBA back - insert animation.mp4`: the full insert, with the app's timing and sounds.
 - `GBA back - seated.png`: the cartridge seated, as shown on screen.
