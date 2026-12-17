@@ -362,8 +362,8 @@ public final class ShimLogic {
                     .notched().details(false, true)
                     .console(0xFF7A5CC0, 0xFF6A4DAE, 0xFF2A2A33, 2).layout(Style.PORTRAIT).model(Style.GBC)
                     .screen(0xFF1E1E24, 0xFF23262A, 0xFFD8ECF2).led(RED);
-            // Widescreen handheld, seen from the back; thin light-grey cart, the label covers almost all of its face.
-            case "gba": return cart(0xFFB0B0B8, 0xFF8E8E98, 88, 58, 0.025f, 0.035f, 0.05f, 0.965f, 0.95f, 0, false)
+            // Widescreen handheld, seen from the back; thin light-grey cart (57.5 x 35 mm, so 88 x 53.6), the label covers almost all of its face.
+            case "gba": return cart(0xFFB0B0B8, 0xFF8E8E98, 88, 53.6f, 0.025f, 0.035f, 0.05f, 0.965f, 0.95f, 0, false)
                     .details(false, false)
                     .console(0xFF5452B4, 0xFF3E3C92, 0xFF9D96D6, 2).layout(Style.LANDSCAPE).model(Style.GBA)
                     .screen(0xFF22212B, 0xFF2A2E33, 0xFF56626A).led(GREEN);
