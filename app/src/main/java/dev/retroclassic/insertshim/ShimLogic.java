@@ -192,6 +192,57 @@ public final class ShimLogic {
         return t.isEmpty() ? base : t;
     }
 
+    /** System from a RetroArch core file or name, e.g. "snes9x_libretro_android.so" -> snes. */
+    public static String platformForCore(String core) {
+        if (core == null) return null;
+        String c = core.toLowerCase(Locale.ROOT);
+        int slash = c.lastIndexOf('/');
+        if (slash >= 0) c = c.substring(slash + 1);
+        String[][] map = {
+                {"nestopia", "nes"}, {"fceumm", "nes"}, {"mesen", "nes"}, {"quicknes", "nes"},
+                {"snes9x", "snes"}, {"bsnes", "snes"}, {"mesen-s", "snes"},
+                {"gambatte", "gb"}, {"sameboy", "gb"}, {"gearboy", "gb"},
+                {"mgba", "gba"}, {"vba", "gba"}, {"gpsp", "gba"},
+                {"genesis_plus_gx", "genesis"}, {"picodrive", "genesis"},
+                {"fbneo", "neogeo"}, {"fbalpha", "neogeo"}, {"fb_alpha", "neogeo"},
+                {"mupen64", "n64"}, {"parallel_n64", "n64"},
+                {"melonds", "nds"}, {"desmume", "nds"},
+                {"flycast", "dreamcast"},
+                {"mednafen_psx", "psx"}, {"swanstation", "psx"}, {"pcsx", "psx"}, {"duckstation", "psx"},
+                {"fake08", "pico8"}, {"retro8", "pico8"},
+        };
+        if (c.startsWith("mesen-s")) return "snes";
+        for (String[] m : map) if (c.startsWith(m[0])) return m[1];
+        return null;
+    }
+
+    private static final String[] ROM_ONLY_EXTS = {"zip", "7z", "iso", "bin", "img", "chd", "cue", "pbp", "m3u", "rvz"};
+
+    /**
+     * Whether a file an emulator has open looks like the game, not its own config, saves or BIOS.
+     * ROM folders like "Rom Saves" are fine; RetroArch's own folder and app data are not.
+     */
+    public static boolean isRomCandidate(String path) {
+        if (path == null) return false;
+        String p = path.toLowerCase(Locale.ROOT);
+        if (p.contains("/retroarch/") || p.contains("/android/data/") || p.contains("/android/media/")
+                || p.contains("/android/obb/") || p.contains("/cocoon data/") || p.contains("/.")) return false;
+        if (inferPlatform(path) != null) return true;
+        int dot = p.lastIndexOf('.');
+        if (dot < 0) return false;
+        String ext = p.substring(dot + 1);
+        for (String e : ROM_ONLY_EXTS) if (e.equals(ext)) return true;
+        return false;
+    }
+
+    /** /data/media/0/... is the same storage as /storage/emulated/0/... */
+    public static String normalizeStoragePath(String path) {
+        if (path == null) return null;
+        if (path.startsWith("/data/media/0/")) return "/storage/emulated/0/" + path.substring("/data/media/0/".length());
+        if (path.startsWith("/sdcard/")) return "/storage/emulated/0/" + path.substring("/sdcard/".length());
+        return path;
+    }
+
     /** Loose key for matching art to a ROM: title without tags, letters and digits only. */
     public static String matchKey(String pathOrName) {
         return normalize(titleFromPath(pathOrName));

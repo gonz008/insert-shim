@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_description">Plays the cartridge insert animation when RetroArch starts a game. It reads no screen content.</string>
+</resources>
