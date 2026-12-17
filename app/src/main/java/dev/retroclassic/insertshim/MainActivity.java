@@ -34,7 +34,15 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (GameRequest.from(this, getIntent()).hasGame()) {
+        boolean fromLauncherOrCocoon = !GameRequest.from(this, getIntent()).hasGame();
+        if (fromLauncherOrCocoon && savedInstanceState == null && Session.resumeRunning(this)) {
+            // Cocoon's "back to game": a game is still running, so show it instead of this screen.
+            finish();
+            overridePendingTransition(0, 0);
+            return;
+        }
+
+        if (!fromLauncherOrCocoon) {
             Intent forward = new Intent(getIntent());
             forward.setClass(this, InsertActivity.class);
             forward.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

@@ -23,6 +23,12 @@ public class InsertActivity extends Activity implements InsertView.Listener {
 
         game = GameRequest.from(this, getIntent());
         if (!game.preview && !game.hasGame()) {
+            done = true;
+            if (Session.resumeRunning(this)) {
+                finish();
+                overridePendingTransition(0, 0);
+                return;
+            }
             Toast.makeText(this, "Insert Shim: no game was received.", Toast.LENGTH_LONG).show();
             finish();
             return;
