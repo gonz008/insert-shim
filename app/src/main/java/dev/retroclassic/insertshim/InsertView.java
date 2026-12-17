@@ -41,6 +41,10 @@ final class InsertView extends View {
     private final Listener listener;
 
     private long start = -1;
+    /** Overlay mode: after the insert, keep showing the powered-on console instead of fading to black. */
+    private boolean holdAfterInsert;
+
+    void setHoldAfterInsert(boolean hold) { holdAfterInsert = hold; }
     private boolean landed, inserted, finished;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -84,7 +88,7 @@ final class InsertView extends View {
         if (finished) return;
         landed = true;
         inserted = true;
-        start = SystemClock.uptimeMillis() - T_END;
+        start = SystemClock.uptimeMillis() - (holdAfterInsert ? T_INSERT + 200 : T_END);
         postInvalidateOnAnimation();
     }
 
@@ -155,6 +159,9 @@ final class InsertView extends View {
         canvas.restore();
 
         float ledOn = t < T_INSERT ? 0 : clamp01((t - T_INSERT) / 160f);
+        if (holdAfterInsert && t > T_INSERT + 400) {
+            ledOn *= 0.78f + 0.22f * (float) Math.sin((t - T_INSERT) / 170.0); // gentle "loading" pulse
+        }
         drawConsole(canvas, w, h, slotY, mw, ledOn);
         canvas.restore();
 
@@ -168,7 +175,7 @@ final class InsertView extends View {
         }
 
         // Fade to black.
-        if (t > T_FADE) {
+        if (!holdAfterInsert && t > T_FADE) {
             paint.setShader(null);
             paint.setColor(Color.BLACK);
             paint.setAlpha((int) (255 * clamp01((t - T_FADE) / (float) (T_END - T_FADE))));
@@ -189,7 +196,7 @@ final class InsertView extends View {
             inserted = true;
             post(listener::onInsert);
         }
-        if (!finished && t >= T_END) {
+        if (!holdAfterInsert && !finished && t >= T_END) {
             finished = true;
             post(listener::onFinished);
         }
