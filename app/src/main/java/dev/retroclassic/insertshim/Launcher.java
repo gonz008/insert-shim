@@ -42,6 +42,17 @@ final class Launcher {
         }
     }
 
+    /** The emulator package a target opens, or null if it isn't installed. */
+    static String packageFor(PackageManager pm, ShimLogic.Target t) {
+        if (t == null) return null;
+        switch (t.kind) {
+            case RETROARCH: return installedRetroArch(pm);
+            case DUCKSTATION: return isInstalled(pm, DUCKSTATION_PACKAGE) ? DUCKSTATION_PACKAGE : null;
+            case PICO8: return isInstalled(pm, PICO8_PACKAGE) ? PICO8_PACKAGE : null;
+            default: return null;
+        }
+    }
+
     static String installedRetroArch(PackageManager pm) {
         for (String p : RETROARCH_PACKAGES) {
             if (isInstalled(pm, p)) return p;

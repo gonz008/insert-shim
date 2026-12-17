@@ -64,6 +64,12 @@ Copy the matching file from `cocoon-players/` to the Retroid. In the same Custom
 
 Do one system first (SNES is the safest, because its core is already installed), launch a game from a cold start, and check that it boots.
 
+## Closing the emulator between games
+
+Cocoon's **Close and launch** closes the app it launched, which is now Insert Shim, not RetroArch. Left half-open, RetroArch shows a white screen on the next launch. So the shim closes the emulator itself during the animation, using root (`am force-stop`), the same way Close and launch did. Open Insert Shim and tap **Allow root**, then choose **Grant** in Magisk's prompt. Without root, close RetroArch yourself before launching another game.
+
+Like Close and launch, this ends the old session immediately: an in-game save from the last ~10 seconds (the SaveRAM autosave interval) may not be on disk yet.
+
 ## Known limits
 
 - **Playtime tracking.** Cocoon times a session by watching the app it launched. The shim closes as the emulator opens, so Cocoon may log only a couple of seconds per session. If playtime matters to you, check this after your first test.
