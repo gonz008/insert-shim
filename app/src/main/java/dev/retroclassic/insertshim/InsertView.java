@@ -711,17 +711,18 @@ final class InsertView extends View {
 
         // a small plain sticker under the slot, four tiny screws, and the battery door: about half the width
         // and almost half the height, in the lower centre
-        float kx0 = cx - 17f * u, ky0 = y0 + 36f * u, kx1 = cx + 17f * u, ky1 = y0 + 48f * u;
+        // (sticker 47.6 x 16.8 units, centred 42 down: 40% bigger than before)
+        float kx0 = cx - 23.8f * u, ky0 = y0 + 33.6f * u, kx1 = cx + 23.8f * u, ky1 = y0 + 50.4f * u;
         rect.set(kx0, ky0, kx1, ky1);
         paint.setShader(new LinearGradient(kx0, ky0, kx1, ky1,
                 blend(ctop, 0xFFFFFFFF, 0.34f), blend(ctop, 0xFFFFFFFF, 0.22f), Shader.TileMode.CLAMP));
-        c.drawRoundRect(rect, 1.2f * u, 1.2f * u, paint);
+        c.drawRoundRect(rect, 1.7f * u, 1.7f * u, paint);
         paint.setShader(null);
         paint.setColor(0x24000000);
-        float[] lines = {20f, 26f, 16f};
+        float[] lines = {28f, 36.4f, 22.4f};
         for (int i = 0; i < lines.length; i++) {
-            float ly = ky0 + 2.6f * u + i * 2.3f * u;
-            c.drawRect(kx0 + 2.6f * u, ly, kx0 + (2.6f + lines[i]) * u, ly + 0.7f * u, paint);
+            float ly = ky0 + 3.6f * u + i * 3.2f * u;
+            c.drawRect(kx0 + 3.6f * u, ly, kx0 + (3.6f + lines[i]) * u, ly + u, paint);
         }
         gbaScrew(c, cx - 44f * u, y0 + 20f * u, 0.85f * u);
         gbaScrew(c, cx + 44f * u, y0 + 20f * u, 0.85f * u);
