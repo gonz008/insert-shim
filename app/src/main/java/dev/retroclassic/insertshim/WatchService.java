@@ -39,11 +39,14 @@ public class WatchService extends AccessibilityService {
     private volatile boolean stopping;
     private volatile Process logcat;
     private LaunchCover current;
+    private RomWatch romWatch;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         running = true;
         stopping = false;
+        romWatch = new RomWatch();
+        romWatch.start();
         Thread t = new Thread(this::logLoop, "InsertShimWatch");
         t.setDaemon(true);
         t.start();
@@ -89,7 +92,7 @@ public class WatchService extends AccessibilityService {
             // The old "custom player" setup already played the animation for this launch.
             if (Session.launchedWithin(this, 6000)) return;
             if (current != null) current.end();
-            current = new LaunchCover(this, pkg, pid, t0);
+            current = new LaunchCover(this, romWatch, pkg, pid, t0);
             current.start();
         });
     }
@@ -108,6 +111,7 @@ public class WatchService extends AccessibilityService {
         stopping = true;
         Process p = logcat;
         if (p != null) p.destroy();
+        if (romWatch != null) romWatch.stop();
         main.post(() -> {
             // The old "custom player" setup already played the animation for this launch.
             if (Session.launchedWithin(this, 6000)) return;

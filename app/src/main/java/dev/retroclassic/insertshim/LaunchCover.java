@@ -15,7 +15,6 @@ import android.view.WindowManager;
  * then everything fades into the game.
  */
 final class LaunchCover implements InsertView.Listener {
-    private static final long IDENTIFY_MS = 1500;
     private static final long FADE_MS = 320;
     private static final long MAX_LIFE_MS = 12000;
 
@@ -32,8 +31,11 @@ final class LaunchCover implements InsertView.Listener {
     private String platform;
     private boolean ended, fading;
 
-    LaunchCover(Context context, String pkg, int pid, long t0) {
+    private final RomWatch romWatch;
+
+    LaunchCover(Context context, RomWatch romWatch, String pkg, int pid, long t0) {
         this.context = context;
+        this.romWatch = romWatch;
         this.wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         this.pkg = pkg;
         this.pid = pid;
@@ -68,7 +70,7 @@ final class LaunchCover implements InsertView.Listener {
         main.postDelayed(this::end, MAX_LIFE_MS);
 
         Thread t = new Thread(() -> {
-            Identify.Result r = Identify.run(pid, IDENTIFY_MS);
+            Identify.Result r = Identify.run(romWatch, pid, t0);
             String plat = ShimLogic.inferPlatform(r.rom);
             if (plat == null) plat = ShimLogic.platformForCore(r.core);
             if (plat == null && Launcher.DUCKSTATION_PACKAGE.equals(pkg) && r.rom != null) plat = "psx";
