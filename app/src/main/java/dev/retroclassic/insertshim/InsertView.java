@@ -145,9 +145,9 @@ final class InsertView extends View {
         float mw = style.width * unit, mh = style.height * unit;
         float slotY = h * (handheld ? 0.50f : 0.70f); // a handheld shows its screen and controls
         if (style.model == ShimLogic.Style.GBA) {
-            // the whole GBA is on screen; its cart is about a third of the device's width
+            // the whole GBA is on screen; its cart is 57.5 mm wide on the 144.5 mm body
             slotY = h * 0.47f;
-            mw = h * 0.42f * 1.95f * 0.33f;
+            mw = h * GBA_DH * 57.5f / GBA_H;
             mh = mw * style.height / style.width;
         }
         float cx = w / 2f;
@@ -405,97 +405,101 @@ final class InsertView extends View {
                 break;
             }
             case ShimLogic.Style.GBA: {
-                // GBA silhouette: flat top, grey shoulder buttons wrapping the top corners,
-                // rounder grips below, the bottom edge rising between the grips.
-                float dh = h * 0.42f, dw = dh * 1.95f;
+                // Proportions and layout follow the real 144.5 x 82 mm unit; positions are in mm (m = px per mm).
+                float dh = h * GBA_DH, m = dh / GBA_H, dw = GBA_W * m;
                 float x0 = cx - dw / 2f, x1 = cx + dw / 2f, y0 = slotY, y1 = y0 + dh;
                 // floor shadow
-                rect.set(cx - dw * 0.45f, y1 + h * 0.006f, cx + dw * 0.45f, y1 + h * 0.038f);
+                rect.set(cx - dw * 0.44f, y1 + h * 0.009f, cx + dw * 0.44f, y1 + h * 0.039f);
                 paint.setColor(0x59000000);
                 c.drawOval(rect, paint);
-                // shoulder buttons, behind the body
+                // grey L/R buttons wrapping the top corners, behind the body
                 for (int sx = -1; sx <= 1; sx += 2) {
-                    gbaShoulder(x0, y0, x1, dh, sx);
-                    paint.setShader(new LinearGradient(0, y0 - dh * 0.06f, 0, y0 + dh * 0.06f, 0xFFD2D2DA, 0xFF8E8E9C, Shader.TileMode.CLAMP));
+                    gbaShoulder(x0, y0, x1, m, sx);
+                    paint.setShader(new LinearGradient(0, y0 - 2.6f * m, 0, y0 + GBA_RT * m, 0xFFD6D6DE, 0xFF8A8A98, Shader.TileMode.CLAMP));
                     c.drawPath(path, paint);
                     paint.setShader(null);
-                    stroke.setColor(0x40000000);
-                    stroke.setStrokeWidth(1.2f);
+                    stroke.setColor(0x47000000);
+                    stroke.setStrokeWidth(1.1f);
                     c.drawPath(path, stroke);
                 }
-                // thickness below the face
-                gbaOutline(x0, y0 + h * 0.018f, x1, y1 + h * 0.018f);
-                paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.35f));
+                // thickness: the back shell shows a little under the face
+                gbaOutline(x0, y0 + 2f * m, m, 0f);
+                paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.40f));
                 c.drawPath(path, paint);
                 // face
-                gbaOutline(x0, y0, x1, y1);
+                gbaOutline(x0, y0, m, 0f);
                 paint.setShader(new LinearGradient(0, y0, 0, y1,
-                        new int[]{blend(style.consoleTop, 0xFFFFFFFF, 0.12f), style.consoleTop, style.consoleBottom},
-                        new float[]{0f, 0.3f, 1f}, Shader.TileMode.CLAMP));
+                        new int[]{blend(style.consoleTop, 0xFFFFFFFF, 0.10f), style.consoleTop, style.consoleBottom},
+                        new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
                 c.drawPath(path, paint);
-                for (int sx = -1; sx <= 1; sx += 2) { // soft highlight on each grip
-                    float wx = cx + sx * dw * 0.37f, wy = y0 + dh * 0.40f;
-                    paint.setShader(new RadialGradient(wx, wy, dh * 0.48f, 0x17FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                for (int sx = -1; sx <= 1; sx += 2) { // the rounded grips catch light
+                    float gx = cx + sx * dw * 0.36f, gy = y0 + dh * 0.42f;
+                    paint.setShader(new RadialGradient(gx, gy, dh * 0.50f, 0x1AFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                     c.drawPath(path, paint);
                 }
-                paint.setShader(new LinearGradient(0, y0, 0, y0 + dh * 0.10f, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                paint.setShader(null);
+                // darker toward the edge, where the shell rolls away
+                gbaOutline(x0, y0, m, 1.25f * m);
+                stroke.setColor(0x29000000);
+                stroke.setStrokeWidth(2.5f * m);
+                c.drawPath(path, stroke);
+                gbaOutline(x0, y0, m, 0f);
+                stroke.setColor(0x21FFFFFF);
+                stroke.setStrokeWidth(1.6f);
+                c.drawPath(path, stroke);
+                paint.setShader(new LinearGradient(0, y0, 0, y0 + 8f * m, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                 c.drawPath(path, paint);
                 paint.setShader(null);
-                stroke.setColor(0x1FFFFFFF);
-                stroke.setStrokeWidth(2);
-                c.drawPath(path, stroke);
-                // front-shell seam just inside the outline
-                float ins = dh * 0.035f;
-                c.save();
-                c.scale((dw - 2 * ins) / dw, (dh - 2 * ins) / dh, cx, (y0 + y1) / 2f);
-                stroke.setColor(0x29000000);
-                stroke.setStrokeWidth(1.4f);
-                c.drawPath(path, stroke);
-                c.restore();
-                // screen surround: dark, with a thin rim, high on the face
-                float pw = dw * 0.40f, ph = dh * 0.74f, px0 = cx - pw / 2f, py0 = y0 + dh * 0.09f;
-                rect.set(px0 - dh * 0.012f, py0 - dh * 0.012f, px0 + pw + dh * 0.012f, py0 + ph + dh * 0.012f);
-                paint.setColor(blend(style.consoleTop, 0xFF000000, 0.25f));
-                c.drawRoundRect(rect, dh * 0.085f, dh * 0.085f, paint);
-                rect.set(px0, py0, px0 + pw, py0 + ph);
-                paint.setColor(style.bezel);
-                c.drawRoundRect(rect, dh * 0.075f, dh * 0.075f, paint);
-                paint.setShader(new LinearGradient(0, py0, 0, py0 + ph * 0.18f, 0x66000000, 0x00000000, Shader.TileMode.CLAMP));
-                c.drawRoundRect(rect, dh * 0.075f, dh * 0.075f, paint);
+                // screen lens: one dark panel, with a wide blank band above the screen
+                // (the real one has its logo there; nothing is printed here)
+                float lx0 = cx - 37f * m, lx1 = cx + 37f * m, ly0 = y0 + 6.5f * m, ly1 = y0 + 63.5f * m, lr = 6.5f * m;
+                rect.set(lx0 - m, ly0 - m, lx1 + m, ly1 + m);
+                paint.setColor(blend(style.consoleTop, 0xFF000000, 0.30f));
+                c.drawRoundRect(rect, lr + m, lr + m, paint);
+                rect.set(lx0, ly0, lx1, ly1);
+                paint.setShader(new LinearGradient(0, ly0, 0, ly1, blend(style.bezel, 0xFFFFFFFF, 0.06f), style.bezel, Shader.TileMode.CLAMP));
+                c.drawRoundRect(rect, lr, lr, paint);
+                paint.setShader(new LinearGradient(lx0, ly0, lx0 + (lx1 - lx0) * 0.55f, ly1,
+                        new int[]{0x09FFFFFF, 0x09FFFFFF, 0x00FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 0.47f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(rect, lr, lr, paint);
                 paint.setShader(null);
-                rect.set(px0 + dh * 0.018f, py0 + dh * 0.018f, px0 + pw - dh * 0.018f, py0 + ph - dh * 0.018f);
-                stroke.setColor(0x0FFFFFFF);
-                stroke.setStrokeWidth(1.2f);
-                c.drawRoundRect(rect, dh * 0.06f, dh * 0.06f, stroke);
-                float shh = ph * 0.70f, sw = shh * 1.5f;
-                if (sw > pw * 0.84f) { sw = pw * 0.84f; shh = sw / 1.5f; }
-                float sx0 = cx - sw / 2f, sy0 = py0 + (ph - shh) / 2f + dh * 0.01f;
-                drawUnlitScreen(c, sx0, sy0, sx0 + sw, sy0 + shh, dh, h, power);
-                int rec = blend(style.consoleTop, 0xFF000000, 0.20f);
-                // left grip: power light, D-pad, start/select
-                drawLed(c, x0 + dw * 0.12f, y0 + dh * 0.22f, h, ledOn);
-                drawDpad(c, x0 + dw * 0.16f, y0 + dh * 0.48f, dh * 0.25f, 0xFF23222E, rec);
+                rect.set(lx0 + 0.8f * m, ly0 + 0.8f * m, lx1 - 0.8f * m, ly1 - 0.8f * m);
+                stroke.setColor(0x12FFFFFF);
+                stroke.setStrokeWidth(1f);
+                c.drawRoundRect(rect, lr - 0.8f * m, lr - 0.8f * m, stroke);
+                // the screen (61.2 x 40.8 mm) with a thin printed frame line around it
+                float sx0 = cx - 30.6f * m, sx1 = cx + 30.6f * m, sy0 = y0 + 17.5f * m, sy1 = y0 + 58.3f * m;
+                rect.set(sx0 - 2.4f * m, sy0 - 2.4f * m, sx1 + 2.4f * m, sy1 + 2.4f * m);
+                stroke.setColor(0x1AFFFFFF);
+                c.drawRoundRect(rect, 2f * m, 2f * m, stroke);
+                drawUnlitScreen(c, sx0, sy0, sx1, sy1, dh, h, power);
+                rect.set(sx0, sy0, sx1, sy1);
+                paint.setShader(new LinearGradient(0, sy0, 0, sy0 + 4f * m, 0x59000000, 0x00000000, Shader.TileMode.CLAMP));
+                c.drawRect(rect, paint);
+                paint.setShader(null);
+                int rec = blend(style.consoleTop, 0xFF000000, 0.16f);
+                // left grip: power light above the pad, the pad, start/select stacked below it and inboard
+                drawLed(c, x0 + 23f * m, y0 + 14.5f * m, h, ledOn);
+                drawDpad(c, x0 + 22f * m, y0 + 38f * m, 20.5f * m, 0xFF2A2933, 0x1A000000);
                 for (int i = 0; i < 2; i++) {
-                    float bx = x0 + dw * 0.12f + i * dw * 0.065f, by = y0 + dh * 0.84f;
+                    float bx = x0 + 30.5f * m, by = y0 + (58f + i * 9.5f) * m;
                     paint.setColor(rec);
-                    c.drawCircle(bx, by, dh * 0.034f, paint);
-                    paint.setColor(blend(style.consoleTop, 0xFF000000, 0.50f));
-                    c.drawCircle(bx, by, dh * 0.023f, paint);
-                    stroke.setColor(0x2EFFFFFF);
-                    stroke.setStrokeWidth(1.2f);
-                    rect.set(bx - dh * 0.023f, by - dh * 0.023f, bx + dh * 0.023f, by + dh * 0.023f);
-                    c.drawArc(rect, 198f, 144f, false, stroke);
+                    c.drawCircle(bx, by, 3.6f * m, paint);
+                    paint.setShader(new RadialGradient(bx - 0.8f * m, by - m, 3.2f * m, 0xFF83828F, 0xFF3A3946, Shader.TileMode.CLAMP));
+                    c.drawCircle(bx, by, 2.6f * m, paint);
+                    paint.setShader(null);
                 }
-                // right grip: slanted A/B, speaker holes
-                double a = Math.toRadians(-22);
-                float bcx = x1 - dw * 0.155f, bcy = y0 + dh * 0.46f;
-                for (int i = -1; i <= 1; i += 2) {
-                    drawFaceButton(c, bcx + i * dw * 0.043f * (float) Math.cos(a), bcy + i * dw * 0.043f * (float) Math.sin(a), dh * 0.074f, rec);
-                }
-                paint.setColor(0x73000000);
-                for (int i = 0; i < 6; i++) {
-                    int rr = i / 3, cc = i % 3;
-                    c.drawCircle(x1 - dw * 0.19f + cc * dh * 0.055f + rr * dh * 0.028f, y0 + dh * 0.76f + rr * dh * 0.055f, dh * 0.012f, paint);
+                // right grip: A higher and outboard, B lower and inboard
+                drawFaceButton(c, x0 + 126f * m, y0 + 32f * m, 5f * m, rec);
+                drawFaceButton(c, x0 + 112.5f * m, y0 + 39.5f * m, 5f * m, rec);
+                // speaker: small holes in slanted rows below the buttons
+                paint.setColor(0x80000000);
+                for (int row = 0; row < 3; row++) {
+                    int n = row == 1 ? 4 : 3;
+                    for (int col = 0; col < n; col++) {
+                        float hx = 117f + col * 3.4f + (1 - row) * 1.4f - (row == 1 ? 1.7f : 0f), hy = 57f + row * 3.3f;
+                        c.drawCircle(x0 + hx * m, y0 + hy * m, 0.85f * m, paint);
+                    }
                 }
                 break;
             }
@@ -589,48 +593,53 @@ final class InsertView extends View {
 
     private static final float K = 0.5523f; // circle-to-bezier constant
 
-    /** GBA outline into `path`: flat top, tighter top corners, rounder lower grips, the middle of the bottom edge lowest. */
-    private void gbaOutline(float x0, float y0, float x1, float y1) {
-        float dh = y1 - y0, rt = dh * 0.30f, rb = dh * 0.50f, dip = dh * 0.07f;
-        float span = (x1 - rb) - (x0 + rb), mid = (x0 + x1) / 2f;
+    // GBA body, in mm: the real unit is 144.5 x 82 mm; it fills 44% of the screen height here
+    private static final float GBA_DH = 0.44f, GBA_W = 144.5f, GBA_H = 82f;
+    private static final float GBA_RT = 19f, GBA_SIDE = 31f, GBA_RX = 44f;
+
+    /**
+     * GBA outline into `path` (m = px per mm), shrunk by `in` px: flat top, tight top corners where
+     * the L/R buttons sit, straight sides, then the grips round off into a flat bottom.
+     */
+    private void gbaOutline(float x0, float y0, float m, float in) {
+        float l = x0 + in, t = y0 + in, r = x0 + GBA_W * m - in, b = y0 + GBA_H * m - in;
+        float rt = GBA_RT * m - in, ys = y0 + GBA_SIDE * m, rx = GBA_RX * m - in, ry = b - ys;
         path.reset();
-        path.moveTo(x0 + rt, y0);
-        path.lineTo(x1 - rt, y0);
-        path.cubicTo(x1 - rt + rt * K, y0, x1, y0 + rt - rt * K, x1, y0 + rt);
-        float yc = y1 - dip; // the grips end a little higher; the middle is the lowest point
-        path.lineTo(x1, yc - rb);
-        path.cubicTo(x1, yc - rb + rb * K, x1 - rb + rb * K, yc, x1 - rb, yc);
-        path.cubicTo(x1 - rb - span * 0.30f, yc, x1 - rb - span * 0.25f, y1, mid, y1);
-        path.cubicTo(x0 + rb + span * 0.25f, y1, x0 + rb + span * 0.30f, yc, x0 + rb, yc);
-        path.cubicTo(x0 + rb - rb * K, yc, x0, yc - rb + rb * K, x0, yc - rb);
-        path.lineTo(x0, y0 + rt);
-        path.cubicTo(x0, y0 + rt - rt * K, x0 + rt - rt * K, y0, x0 + rt, y0);
+        path.moveTo(l + rt, t);
+        path.lineTo(r - rt, t);
+        path.cubicTo(r - rt + rt * K, t, r, t + rt - rt * K, r, t + rt);
+        path.lineTo(r, ys);
+        path.cubicTo(r, ys + ry * K, r - rx + rx * K, b, r - rx, b);
+        path.lineTo(l + rx, b);
+        path.cubicTo(l + rx - rx * K, b, l, ys + ry * K, l, ys);
+        path.lineTo(l, t + rt);
+        path.cubicTo(l, t + rt - rt * K, l + rt - rt * K, t, l + rt, t);
         path.close();
     }
 
-    /** A grey L/R shoulder button wrapping a top corner, into `path`. */
-    private void gbaShoulder(float x0, float y0, float x1, float dh, int side) {
-        float rt = dh * 0.30f, t = dh * 0.060f, ext = dh * 0.16f;
-        float outer = rt + t * 0.55f, inner = rt - t * 0.25f;
+    /** A grey L/R button wrapping a top corner, into `path` (m = px per mm). */
+    private void gbaShoulder(float x0, float y0, float x1, float m, int side) {
+        float rt = GBA_RT * m, t = 2.6f * m, ext = 16f * m;
+        float outer = rt + t, inner = rt - t * 0.4f;
         path.reset();
         if (side < 0) {
             float ccx = x0 + rt, ccy = y0 + rt;
             ovalTmp.set(ccx - outer, ccy - outer, ccx + outer, ccy + outer);
-            path.arcTo(ovalTmp, 198f, 72f, true);
-            path.lineTo(x0 + rt + ext, y0 - t * 0.55f);
-            path.lineTo(x0 + rt + ext, y0 + t * 0.25f);
-            path.lineTo(x0 + rt, y0 + t * 0.25f);
+            path.arcTo(ovalTmp, 180f, 90f, true);
+            path.lineTo(x0 + rt + ext, y0 - t);
+            path.lineTo(x0 + rt + ext, y0 + t * 0.4f);
+            path.lineTo(x0 + rt, y0 + t * 0.4f);
             ovalTmp.set(ccx - inner, ccy - inner, ccx + inner, ccy + inner);
-            path.arcTo(ovalTmp, 270f, -72f, false);
+            path.arcTo(ovalTmp, 270f, -90f, false);
         } else {
             float ccx = x1 - rt, ccy = y0 + rt;
-            path.moveTo(x1 - rt - ext, y0 - t * 0.55f);
-            path.lineTo(x1 - rt, y0 - t * 0.55f);
+            path.moveTo(x1 - rt - ext, y0 - t);
+            path.lineTo(x1 - rt, y0 - t);
             ovalTmp.set(ccx - outer, ccy - outer, ccx + outer, ccy + outer);
-            path.arcTo(ovalTmp, 270f, 72f, false);
+            path.arcTo(ovalTmp, 270f, 90f, false);
             ovalTmp.set(ccx - inner, ccy - inner, ccx + inner, ccy + inner);
-            path.arcTo(ovalTmp, 342f, -72f, false);
-            path.lineTo(x1 - rt - ext, y0 + t * 0.25f);
+            path.arcTo(ovalTmp, 0f, -90f, false);
+            path.lineTo(x1 - rt - ext, y0 + t * 0.4f);
         }
         path.close();
     }
