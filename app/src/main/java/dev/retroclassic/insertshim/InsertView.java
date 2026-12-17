@@ -123,9 +123,10 @@ final class InsertView extends View {
         drawBackground(canvas, w, h);
 
         // Size the media so it takes about 46% of the screen height.
-        float unit = (h * 0.46f) / Math.max(style.height, style.width * 0.75f);
+        boolean handheld = style.handheld();
+        float unit = (h * (handheld ? 0.40f : 0.46f)) / Math.max(style.height, style.width * 0.75f);
         float mw = style.width * unit, mh = style.height * unit;
-        float slotY = h * 0.70f;
+        float slotY = h * (handheld ? 0.50f : 0.70f); // a handheld shows its screen and controls
         float cx = w / 2f;
 
         float restTop = slotY + mh * 0.10f - mh;   // sitting just in the slot
@@ -165,11 +166,13 @@ final class InsertView extends View {
         }
         canvas.restore();
 
-        float ledOn = t < T_INSERT ? 0 : clamp01((t - T_INSERT) / 160f);
+        float power = t < T_INSERT ? 0 : clamp01((t - T_INSERT) / 160f);
+        float ledOn = power;
         if (holdAfterInsert && t > T_INSERT + 400) {
             ledOn *= 0.78f + 0.22f * (float) Math.sin((t - T_INSERT) / 170.0); // gentle "loading" pulse
         }
-        drawConsole(canvas, w, h, slotY, mw, ledOn);
+        if (handheld) drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
+        else drawConsole(canvas, w, h, slotY, mw, ledOn);
         canvas.restore();
 
         // Fade to black.
@@ -210,6 +213,8 @@ final class InsertView extends View {
         paint.setShader(null);
     }
 
+    // ------------------------------------------------------------------ console
+
     private void drawConsole(Canvas c, int w, int h, float slotY, float mediaWidth, float ledOn) {
         float left = w * 0.10f, right = w * 0.90f;
         float r = h * 0.03f;
@@ -218,11 +223,23 @@ final class InsertView extends View {
         c.drawRoundRect(rect, r, r, paint);
         paint.setShader(null);
 
-        // recessed deck around the slot
-        float deckW = mediaWidth * 1.45f, deckH = h * 0.07f;
-        rect.set(w / 2f - deckW / 2f, slotY + h * 0.006f, w / 2f + deckW / 2f, slotY + deckH);
-        paint.setColor(blend(style.consoleTop, 0xFF000000, 0.12f));
-        c.drawRoundRect(rect, deckH * 0.3f, deckH * 0.3f, paint);
+        boolean disc = style.layout == ShimLogic.Style.DISC_LID;
+        if (disc) {
+            // round top-loading lid around the opening
+            float lw = mediaWidth * 1.25f, lh = h * 0.075f;
+            rect.set(w / 2f - lw / 2f, slotY + lh * 0.55f - lh / 2f, w / 2f + lw / 2f, slotY + lh * 0.55f + lh / 2f);
+            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.10f));
+            c.drawOval(rect, paint);
+            stroke.setColor(0x40000000);
+            stroke.setStrokeWidth(Math.max(1.5f, h * 0.003f));
+            c.drawOval(rect, stroke);
+        } else {
+            // recessed deck around the slot
+            float deckW = mediaWidth * 1.45f, deckH = h * 0.07f;
+            rect.set(w / 2f - deckW / 2f, slotY + h * 0.006f, w / 2f + deckW / 2f, slotY + deckH);
+            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.12f));
+            c.drawRoundRect(rect, deckH * 0.3f, deckH * 0.3f, paint);
+        }
 
         // darker lower band (two-tone consoles)
         if (style.consoleBand != 0) {
@@ -236,32 +253,31 @@ final class InsertView extends View {
         paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.25f));
         c.drawRect(left + r, slotY + h * 0.135f, right - r, slotY + h * 0.135f + Math.max(2, h * 0.004f), paint);
 
-        // buttons on the left of the face
-        int recess = blend(style.consoleTop, 0xFF000000, 0.30f);
-        for (int i = 0; i < style.buttons; i++) {
-            if (style.buttonShape == ShimLogic.Style.ROUND) {
-                float br = h * 0.024f;
-                float bx = left + w * 0.09f + i * br * 3.0f, by = slotY + h * 0.085f - i * br * 0.9f;
-                paint.setColor(recess);
-                c.drawCircle(bx, by, br * 1.22f, paint);
-                paint.setColor(style.consoleAccent);
-                c.drawCircle(bx, by, br, paint);
-                paint.setColor(0x40FFFFFF);
-                c.drawCircle(bx - br * 0.3f, by - br * 0.35f, br * 0.35f, paint);
-            } else {
-                boolean keys = style.buttonShape == ShimLogic.Style.RECT;
-                float bw = w * (keys ? 0.065f : 0.075f), bh = h * (keys ? 0.034f : 0.026f);
-                float bx = left + w * 0.07f + i * (bw + w * 0.035f), by = slotY + h * (keys ? 0.06f : 0.07f);
-                float rr = keys ? bh * 0.18f : bh;
-                rect.set(bx - h * 0.006f, by - h * 0.006f, bx + bw + h * 0.006f, by + bh + h * 0.006f);
-                paint.setColor(recess);
-                c.drawRoundRect(rect, rr, rr, paint);
-                rect.set(bx, by, bx + bw, by + bh);
-                paint.setColor(style.consoleAccent);
-                c.drawRoundRect(rect, keys ? rr : bh / 2f, keys ? rr : bh / 2f, paint);
-                paint.setColor(0x33FFFFFF);
-                c.drawRect(bx + bw * 0.15f, by + bh * 0.2f, bx + bw * 0.85f, by + bh * 0.35f, paint);
+        // controls and power light, laid out per system
+        switch (style.layout) {
+            case ShimLogic.Style.FRONT: // light and two keys on the front band, at the left
+                drawLed(c, left + w * 0.07f, slotY + h * 0.215f, h, ledOn);
+                for (int i = 0; i < 2; i++) drawKey(c, left + w * 0.12f + i * w * 0.10f, slotY + h * 0.195f, w * 0.075f, h * 0.04f, ShimLogic.Style.RECT, h);
+                break;
+            case ShimLogic.Style.FLANK: { // a slider at each end of the deck, light beside the left one
+                float bw = w * 0.075f, bh = h * 0.026f;
+                drawKey(c, left + w * 0.045f, slotY + h * 0.085f, bw, bh, ShimLogic.Style.PILL, h);
+                drawKey(c, right - w * 0.045f - bw, slotY + h * 0.085f, bw, bh, ShimLogic.Style.PILL, h);
+                drawLed(c, left + w * 0.045f + bw + w * 0.05f, slotY + h * 0.098f, h, ledOn);
+                break;
             }
+            case ShimLogic.Style.SIDE_RIGHT: // keys on the right, light on the left
+                for (int i = 0; i < 2; i++) drawKey(c, right - w * 0.07f - w * 0.065f - i * w * 0.10f, slotY + h * 0.06f, w * 0.065f, h * 0.034f, ShimLogic.Style.RECT, h);
+                drawLed(c, left + w * 0.07f, slotY + h * 0.08f, h, ledOn);
+                break;
+            case ShimLogic.Style.DISC_LID: // round buttons front right, light front left
+                for (int i = 0; i < 2; i++) drawKey(c, right - w * 0.08f - i * w * 0.075f, slotY + h * 0.10f, 0, h * 0.022f, ShimLogic.Style.ROUND, h);
+                drawLed(c, left + w * 0.07f, slotY + h * 0.10f, h, ledOn);
+                break;
+            default: // LEFT: keys on the left, light on the right
+                for (int i = 0; i < 2; i++) drawKey(c, left + w * 0.07f + i * w * 0.10f, slotY + h * 0.06f, w * 0.065f, h * 0.034f, style.buttonShape, h);
+                drawLed(c, right - w * 0.07f, slotY + h * 0.08f, h, ledOn);
+                break;
         }
 
         // top highlight
@@ -269,24 +285,132 @@ final class InsertView extends View {
         c.drawRect(left + r, slotY, right - r, slotY + Math.max(2, h * 0.004f), paint);
 
         // slot opening
-        float sw = mediaWidth * 1.10f, sh = h * 0.022f;
+        float sw = mediaWidth * (disc ? 1.02f : 1.10f), sh = h * (disc ? 0.016f : 0.022f);
         rect.set(w / 2f - sw / 2f, slotY - sh * 0.15f, w / 2f + sw / 2f, slotY + sh);
         paint.setColor(0xFF050507);
         c.drawRoundRect(rect, sh * 0.4f, sh * 0.4f, paint);
+    }
 
-        // power light
-        float lx = right - w * 0.07f, ly = slotY + h * 0.08f, lr = h * 0.012f;
+    // ----------------------------------------------------------------- handheld
+
+    /** Upright or wide handheld: the cart goes into the top edge; the screen powers on with the clunk. */
+    private void drawHandheld(Canvas c, int w, int h, float slotY, float mediaWidth, float power, float ledOn) {
+        float cx = w / 2f;
+        boolean upright = style.layout == ShimLogic.Style.PORTRAIT;
+        float bw = upright ? h * 0.78f : w * 0.90f;
+        float x0 = cx - bw / 2f, x1 = cx + bw / 2f;
+        float rad = h * 0.05f;
+
+        rect.set(x0, slotY, x1, h * 1.2f);
+        paint.setShader(new LinearGradient(0, slotY, 0, h, style.consoleTop, style.consoleBottom, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, rad, rad, paint);
+        paint.setShader(null);
+        // ridge along the top edge where the cart goes in
+        paint.setColor(0x2E000000);
+        c.drawRect(x0 + rad, slotY + h * 0.012f, x1 - rad, slotY + h * 0.012f + Math.max(1.5f, h * 0.004f), paint);
+
+        int dark = blend(style.consoleTop, 0xFF000000, 0.55f);
+        if (upright) {
+            float bx0 = x0 + bw * 0.09f, by0 = slotY + h * 0.06f, bx1 = x1 - bw * 0.09f, by1 = slotY + h * 0.30f;
+            rect.set(bx0, by0, bx1, by1);
+            paint.setColor(style.bezel);
+            c.drawRoundRect(rect, h * 0.016f, h * 0.016f, paint);
+            drawScreen(c, bx0 + bw * 0.17f, by0 + h * 0.025f, bx1 - bw * 0.17f, by1 - h * 0.025f, h, power);
+            drawLed(c, bx0 + bw * 0.07f, by0 + (by1 - by0) * 0.42f, h, ledOn);
+            drawDpad(c, x0 + bw * 0.24f, slotY + h * 0.39f, h * 0.085f, dark);
+            for (int i = 0; i < 2; i++) drawFaceButton(c, x1 - bw * 0.30f + i * bw * 0.13f, slotY + h * 0.40f - i * h * 0.03f, h * 0.026f);
+            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.35f));
+            for (int i = 0; i < 2; i++) {
+                float px = cx - bw * 0.11f + i * bw * 0.13f, py = slotY + h * 0.465f;
+                rect.set(px, py, px + bw * 0.09f, py + h * 0.014f);
+                c.drawRoundRect(rect, h * 0.007f, h * 0.007f, paint);
+            }
+        } else {
+            float sw = bw * 0.40f;
+            float sx0 = cx - sw / 2f, sx1 = cx + sw / 2f, sy0 = slotY + h * 0.07f, sy1 = slotY + h * 0.34f;
+            rect.set(sx0 - bw * 0.035f, sy0 - h * 0.025f, sx1 + bw * 0.035f, sy1 + h * 0.025f);
+            paint.setColor(style.bezel);
+            c.drawRoundRect(rect, h * 0.016f, h * 0.016f, paint);
+            drawScreen(c, sx0, sy0, sx1, sy1, h, power);
+            drawDpad(c, x0 + bw * 0.14f, slotY + h * 0.22f, h * 0.09f, dark);
+            drawLed(c, x0 + bw * 0.14f, slotY + h * 0.10f, h, ledOn);
+            for (int i = 0; i < 2; i++) drawFaceButton(c, x1 - bw * 0.17f + i * bw * 0.07f, slotY + h * 0.235f - i * h * 0.035f, h * 0.026f);
+        }
+
+        // slot opening on the top edge
+        float sw2 = mediaWidth * 1.10f, sh2 = h * 0.022f;
+        rect.set(cx - sw2 / 2f, slotY - sh2 * 0.15f, cx + sw2 / 2f, slotY + sh2 * 0.55f);
+        paint.setColor(0xFF050507);
+        c.drawRoundRect(rect, sh2 * 0.3f, sh2 * 0.3f, paint);
+    }
+
+    private void drawScreen(Canvas c, float x0, float y0, float x1, float y1, int h, float power) {
+        rect.set(x0, y0, x1, y1);
+        float r = h * 0.012f;
+        paint.setColor(blend(style.screenOff, style.screenOn, power));
+        c.drawRoundRect(rect, r, r, paint);
+        if (power > 0) {
+            paint.setShader(new LinearGradient(x0, y0, x1, y1,
+                    new int[]{Color.argb((int) (46 * power), 255, 255, 255), 0x00FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+            c.drawRoundRect(rect, r, r, paint);
+            paint.setShader(null);
+        }
+    }
+
+    private void drawDpad(Canvas c, float cx, float cy, float s, int color) {
+        float t = s * 0.36f;
+        paint.setColor(color);
+        c.drawRect(cx - t / 2f, cy - s / 2f, cx + t / 2f, cy + s / 2f, paint);
+        c.drawRect(cx - s / 2f, cy - t / 2f, cx + s / 2f, cy + t / 2f, paint);
+        paint.setColor(0x14FFFFFF);
+        c.drawCircle(cx, cy, t * 0.28f, paint);
+    }
+
+    private void drawFaceButton(Canvas c, float x, float y, float r) {
+        paint.setColor(blend(style.consoleTop, 0xFF000000, 0.25f));
+        c.drawCircle(x, y, r * 1.2f, paint);
+        paint.setColor(style.consoleAccent);
+        c.drawCircle(x, y, r, paint);
+        paint.setColor(0x40FFFFFF);
+        c.drawCircle(x - r * 0.3f, y - r * 0.35f, r * 0.35f, paint);
+    }
+
+    /** A console key: PILL slider, RECT key, or ROUND button (h = radius for round). */
+    private void drawKey(Canvas c, float x, float y, float bw, float bh, int shape, int screenH) {
+        int recess = blend(style.consoleTop, 0xFF000000, 0.30f);
+        if (shape == ShimLogic.Style.ROUND) {
+            float r = bh;
+            paint.setColor(recess);
+            c.drawCircle(x, y, r * 1.22f, paint);
+            paint.setColor(style.consoleAccent);
+            c.drawCircle(x, y, r, paint);
+            paint.setColor(0x40FFFFFF);
+            c.drawCircle(x - r * 0.3f, y - r * 0.35f, r * 0.35f, paint);
+            return;
+        }
+        float e = screenH * 0.006f;
+        float q = shape == ShimLogic.Style.RECT ? bh * 0.18f : bh / 2f;
+        rect.set(x - e, y - e, x + bw + e, y + bh + e);
+        paint.setColor(recess);
+        c.drawRoundRect(rect, q + e, q + e, paint);
+        rect.set(x, y, x + bw, y + bh);
+        paint.setColor(style.consoleAccent);
+        c.drawRoundRect(rect, q, q, paint);
+        paint.setColor(0x33FFFFFF);
+        c.drawRect(x + bw * 0.15f, y + bh * 0.2f, x + bw * 0.85f, y + bh * 0.35f, paint);
+    }
+
+    private void drawLed(Canvas c, float lx, float ly, int h, float ledOn) {
+        float lr = h * 0.012f;
+        int lc = style.ledColor;
         if (ledOn > 0) {
-            int lc = style.ledColor;
             paint.setShader(new RadialGradient(lx, ly, lr * 6,
                     Color.argb((int) (120 * ledOn), Color.red(lc), Color.green(lc), Color.blue(lc)),
                     Color.argb(0, Color.red(lc), Color.green(lc), Color.blue(lc)), Shader.TileMode.CLAMP));
             c.drawCircle(lx, ly, lr * 6, paint);
             paint.setShader(null);
         }
-        int on = style.ledColor;
-        int off = blend(on, 0xFF000000, 0.78f);
-        paint.setColor(blend(off, on, ledOn));
+        paint.setColor(blend(blend(lc, 0xFF000000, 0.78f), lc, ledOn));
         c.drawCircle(lx, ly, lr, paint);
     }
 

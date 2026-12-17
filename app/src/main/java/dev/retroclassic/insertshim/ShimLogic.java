@@ -291,6 +291,15 @@ public final class ShimLogic {
         public int ledColor = 0xFFFF3B30;
         public boolean notch = false;    // cut top-right corner (handheld carts)
 
+        // Layouts: where the controls go, and whether the cart goes into a console or a handheld.
+        public static final int LEFT = 0, FRONT = 1, FLANK = 2, SIDE_RIGHT = 3, DISC_LID = 4, PORTRAIT = 5, LANDSCAPE = 6;
+        public int layout = LEFT;
+        public int bezel = 0xFF2A2A30, screenOff = 0xFF2C3320, screenOn = 0xFFB8C8A0;
+
+        public boolean handheld() { return layout == PORTRAIT || layout == LANDSCAPE; }
+
+        Style layout(int l) { this.layout = l; return this; }
+        Style screen(int bezel, int off, int on) { this.bezel = bezel; this.screenOff = off; this.screenOn = on; return this; }
         Style buttons(int shape) { this.buttonShape = shape; return this; }
         Style band(int color) { this.consoleBand = color; return this; }
         Style led(int color) { this.ledColor = color; return this; }
@@ -316,59 +325,64 @@ public final class ShimLogic {
         if (platform == null) platform = "";
         final int RED = 0xFFFF3B30, GREEN = 0xFF3BD16F, ORANGE = 0xFFFF8A1E;
         switch (platform) {
-            // 8-bit front-loader: tall grey cart with grooves; light grey console with a dark lower band.
+            // 8-bit front-loader: tall grey cart with grooves; light console, dark front band with the light and keys.
             case "nes": return cart(0xFF8C8C90, 0xFF5C5C62, 120, 136, 0.03f, 0.12f, 0.14f, 0.88f, 0.66f, 6, false)
                     .console(0xFFCBCAC6, 0xFFB4B3AE, 0xFF2C2C30, 2).band(0xFF2E2E33).buttons(Style.RECT)
-                    .details(false, true).led(RED);
-            // 16-bit: two-tone grey, rounded top, side grips; light console with lavender sliders.
+                    .details(false, true).layout(Style.FRONT).led(RED);
+            // 16-bit: two-tone grey, rounded top, side grips; light console, lavender sliders either side.
             case "snes": return cart(0xFFB9B9C1, 0xFF8A8A94, 140, 104, 0.06f, 0.13f, 0.09f, 0.87f, 0.58f, 0, true)
-                    .console(0xFFD3D3D9, 0xFF9C9CA4, 0xFF7C6CB4, 2).details(true, true);
-            // Original handheld: small grey cart with a notched corner; off-white body, magenta buttons.
+                    .console(0xFFD3D3D9, 0xFF9C9CA4, 0xFF7C6CB4, 2).details(true, true).layout(Style.FLANK);
+            // 64-bit: grey cart, rounded top, grips; charcoal console, grey sliders either side.
+            case "n64": return cart(0xFF85858D, 0xFF5B5B63, 132, 104, 0.08f, 0.14f, 0.10f, 0.86f, 0.56f, 0, true)
+                    .details(true, true)
+                    .console(0xFF3E3E45, 0xFF1C1C21, 0xFF7C7C86, 2).layout(Style.FLANK).led(RED);
+            // 16-bit black: tall black cart; glossy black console, keys on the right.
+            case "genesis": return cart(0xFF1D1D20, 0xFF3A3A41, 122, 138, 0.05f, 0.09f, 0.08f, 0.91f, 0.68f, 5, false)
+                    .details(false, true)
+                    .console(0xFF2C2C31, 0xFF101012, 0xFF3C3C44, 2).buttons(Style.RECT).layout(Style.SIDE_RIGHT).led(RED);
+            // 8-bit black with red keys on the right.
+            case "sms": return cart(0xFF1D1D20, 0xFF3A3A41, 120, 100, 0.05f, 0.10f, 0.12f, 0.90f, 0.68f, 3, false)
+                    .details(false, true)
+                    .console(0xFF26262B, 0xFF0F0F11, 0xFFC8282E, 2).buttons(Style.RECT).layout(Style.SIDE_RIGHT).led(RED);
+            // Arcade-at-home: huge black cart with grooves and grips; black console, gold keys on the right.
+            case "neogeo": return cart(0xFF141416, 0xFF33333A, 120, 172, 0.03f, 0.08f, 0.06f, 0.92f, 0.56f, 8, false)
+                    .details(true, true)
+                    .console(0xFF232327, 0xFF0D0D0F, 0xFFC9A23C, 2).buttons(Style.RECT).layout(Style.SIDE_RIGHT).led(RED);
+            // Original handheld (upright): notched grey cart; off-white body, olive screen that lights green.
             case "gb": return cart(0xFF8E8E94, 0xFF65656C, 74, 82, 0.05f, 0.12f, 0.20f, 0.88f, 0.70f, 3, false)
                     .notched().details(false, true)
-                    .console(0xFFD2CFC6, 0xFFB9B5AA, 0xFF9C2456, 2).buttons(Style.ROUND).led(RED);
-            // Colour handheld: dark cart; purple body.
+                    .console(0xFFD2CFC6, 0xFFC2BEB3, 0xFF9C2456, 2).layout(Style.PORTRAIT)
+                    .screen(0xFF545868, 0xFF3E4A22, 0xFF9BBC0F).led(RED);
+            // Colour handheld (upright): dark notched cart; purple body.
             case "gbc": return cart(0xFF34343C, 0xFF1F1F25, 74, 82, 0.05f, 0.12f, 0.20f, 0.88f, 0.70f, 3, false)
                     .notched().details(false, true)
-                    .console(0xFF7A5CC0, 0xFF553C93, 0xFF2A2A33, 2).buttons(Style.ROUND).led(RED);
+                    .console(0xFF7A5CC0, 0xFF6A4DAE, 0xFF2A2A33, 2).layout(Style.PORTRAIT)
+                    .screen(0xFF1E1E24, 0xFF23262A, 0xFFD8ECF2).led(RED);
             // Widescreen handheld: small landscape cart; indigo body.
             case "gba": return cart(0xFF7C7C84, 0xFF55555D, 88, 58, 0.08f, 0.10f, 0.10f, 0.90f, 0.62f, 0, false)
                     .details(false, true)
-                    .console(0xFF4F4DA6, 0xFF33327A, 0xFF8E8EA6, 2).buttons(Style.ROUND).led(GREEN);
-            // 16-bit black: tall black cart with a big label; glossy black console, red light.
-            case "genesis": return cart(0xFF1D1D20, 0xFF3A3A41, 122, 138, 0.05f, 0.09f, 0.08f, 0.91f, 0.68f, 5, false)
-                    .details(false, true)
-                    .console(0xFF2C2C31, 0xFF101012, 0xFF3C3C44, 2).buttons(Style.RECT).led(RED);
-            // 8-bit black with red accents.
-            case "sms": return cart(0xFF1D1D20, 0xFF3A3A41, 120, 100, 0.05f, 0.10f, 0.12f, 0.90f, 0.68f, 3, false)
-                    .details(false, true)
-                    .console(0xFF26262B, 0xFF0F0F11, 0xFFC8282E, 2).buttons(Style.RECT).led(RED);
-            // Colour handheld, black: small black cart; black body, blue and red buttons.
+                    .console(0xFF4F4DA6, 0xFF44429A, 0xFF8E8EA6, 2).layout(Style.LANDSCAPE)
+                    .screen(0xFF1E1E26, 0xFF22252B, 0xFFDCE6F0).led(GREEN);
+            // Colour handheld, black and wide: blue buttons.
             case "gg": return cart(0xFF1D1D20, 0xFF3A3A41, 82, 66, 0.06f, 0.10f, 0.12f, 0.90f, 0.68f, 0, false)
                     .details(false, true)
-                    .console(0xFF2A2A30, 0xFF121215, 0xFF2F5BC8, 2).buttons(Style.ROUND).led(GREEN);
-            // Arcade-at-home: huge black cart with heavy grooves; black console with gold keys.
-            case "neogeo": return cart(0xFF141416, 0xFF33333A, 120, 172, 0.03f, 0.08f, 0.06f, 0.92f, 0.56f, 8, false)
-                    .details(true, true)
-                    .console(0xFF232327, 0xFF0D0D0F, 0xFFC9A23C, 2).buttons(Style.RECT).led(RED);
-            // 64-bit: grey cart, rounded top, side grips; charcoal console with grey sliders.
-            case "n64": return cart(0xFF85858D, 0xFF5B5B63, 132, 104, 0.08f, 0.14f, 0.10f, 0.86f, 0.56f, 0, true)
-                    .details(true, true)
-                    .console(0xFF3E3E45, 0xFF1C1C21, 0xFF7C7C86, 2).led(RED);
-            // Dual-screen handheld: tiny dark card; silver body.
+                    .console(0xFF2A2A30, 0xFF222228, 0xFF2F5BC8, 2).layout(Style.LANDSCAPE)
+                    .screen(0xFF101013, 0xFF1C2024, 0xFFDDE8EE).led(GREEN);
+            // Dual-screen era handheld: tiny dark card; silver body.
             case "nds": return cart(0xFF3B3B42, 0xFF26262B, 62, 54, 0.08f, 0.10f, 0.10f, 0.90f, 0.70f, 0, false)
                     .details(false, true)
-                    .console(0xFFC4C7CD, 0xFF9A9DA4, 0xFF4A4A52, 2).buttons(Style.ROUND).led(GREEN);
+                    .console(0xFFC4C7CD, 0xFFB6B9C0, 0xFF4A4A52, 2).layout(Style.LANDSCAPE)
+                    .screen(0xFF2A2C33, 0xFF22252B, 0xFFE6EEF6).led(GREEN);
             // Fantasy console: chunky red pixel cart; navy body, pink keys.
             case "pico8": return new Style(Media.CART, 0xFFC8283A, 0xFF7E1426, 0xFF1D2B53,
                     104, 112, 0f, 0.12f, 0.12f, 0.88f, 0.70f, 4, false, true)
-                    .console(0xFF1D2B53, 0xFF111A33, 0xFFFF77A8, 2).buttons(Style.RECT).led(GREEN);
-            // 32-bit disc: black-bottomed disc; light grey console, round buttons, green light.
+                    .console(0xFF1D2B53, 0xFF111A33, 0xFFFF77A8, 2).buttons(Style.RECT).layout(Style.LEFT).led(GREEN);
+            // 32-bit disc, top-loading lid: light grey, round buttons, green light.
             case "psx": return disc(0xFF141416, 0xFF2A2A30)
-                    .console(0xFFC8C8CA, 0xFFA2A2A6, 0xFF8A8A90, 2).buttons(Style.ROUND).led(GREEN);
-            // 128-bit disc: silver disc; white console, orange light.
+                    .console(0xFFC8C8CA, 0xFFA2A2A6, 0xFF8A8A90, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(GREEN);
+            // 128-bit disc, top-loading lid: white, orange light.
             case "dreamcast": return disc(0xFFC9CCD2, 0xFF9DA1AA)
-                    .console(0xFFEAEAEC, 0xFFC4C4C8, 0xFFB0B0B6, 2).buttons(Style.ROUND).led(ORANGE);
+                    .console(0xFFEAEAEC, 0xFFC4C4C8, 0xFFB0B0B6, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(ORANGE);
             default: return cart(0xFF85858C, 0xFF5A5A62, 120, 130, 0.06f, 0.12f, 0.14f, 0.88f, 0.70f, 4, false)
                     .details(false, true);
         }
