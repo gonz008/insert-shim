@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Super Nintendo Entertainment System
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Super Nintendo Entertainment System
+
+players:
+  - name: Insert Shim
+    id: snes.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: snes
+    files: [bs, fig, sfc, smc, st, swc, zip, 7z]

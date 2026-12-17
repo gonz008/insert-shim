@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Nintendo DS
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Nintendo DS
+
+players:
+  - name: Insert Shim
+    id: nds.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: nds
+    files: [nds, zip, 7z]

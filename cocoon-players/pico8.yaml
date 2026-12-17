@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for PICO-8
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: PICO-8
+
+players:
+  - name: Insert Shim
+    id: pico8.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: pico8
+    files: [p8, png]

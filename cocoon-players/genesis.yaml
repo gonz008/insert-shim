@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Sega Genesis
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Sega Genesis
+
+players:
+  - name: Insert Shim
+    id: genesis.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: genesis
+    files: [68k, bin, gen, md, mdx, smd, zip, 7z]

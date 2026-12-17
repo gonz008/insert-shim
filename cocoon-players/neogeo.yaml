@@ -1,0 +1,13 @@
+# Cocoon custom player: Insert Shim for Neo Geo
+# Settings > Library & data > Platforms > Custom players > Select (import).
+# Optional: add  TARGET: retroarch:<core>  under extras to override the default emulator.
+name: Neo Geo
+
+players:
+  - name: Insert Shim
+    id: neogeo.insertshim
+    app: dev.retroclassic.insertshim/.InsertActivity
+    game: { extra: ROM }
+    extras:
+      PLATFORM: neogeo
+    files: [zip, 7z]
