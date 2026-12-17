@@ -100,6 +100,7 @@ final class RomWatch {
     private void loop() {
         while (!stopping) {
             List<String> dirs = romDirs();
+            Diag.log("ROM folders found: " + dirs.size() + (dirs.isEmpty() ? " (is All files access on?)" : " e.g. " + dirs.get(0)));
             if (dirs.isEmpty()) {
                 SystemClock.sleep(60000);
                 continue;
@@ -122,16 +123,25 @@ final class RomWatch {
                 timer.setDaemon(true);
                 timer.start();
                 BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+                Diag.log("file watch started");
                 String line;
+                int other = 0;
                 while (!stopping && (line = in.readLine()) != null) {
                     // "r<TAB>/data/media/0/Rom Saves/snes<TAB>Kirby Super Star (USA).sfc"
                     String[] f = line.split("\t");
-                    if (f.length < 3 || f[2].isEmpty()) continue;
+                    if (f.length < 3 || f[2].isEmpty()) {
+                        if (other++ < 5) Diag.log("file watch said: " + line);
+                        continue;
+                    }
                     String path = ShimLogic.normalizeStoragePath(f[1] + "/" + f[2]);
-                    if (ShimLogic.isRomCandidate(path)) record(path);
+                    if (ShimLogic.isRomCandidate(path)) {
+                        record(path);
+                        Diag.log("opened: " + path);
+                    }
                 }
-            } catch (Exception ignored) {
-                // no root or no inotifyd
+                Diag.log("file watch ended after " + (SystemClock.uptimeMillis() - started) / 1000 + " s");
+            } catch (Exception e) {
+                Diag.log("file watch failed: " + e);
             } finally {
                 if (p != null) p.destroy();
             }
