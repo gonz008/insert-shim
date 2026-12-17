@@ -35,9 +35,9 @@ final class InsertView extends View {
     static final long T_LAND = 380, T_HOLD = 900, T_INSERT = 1250, T_FADE = 1450, T_END = 1750;
 
     private final ShimLogic.Style style;
-    private final String title;
-    private final Bitmap art;
-    private final Bitmap logo;
+    private String title;
+    private Bitmap art;
+    private Bitmap logo;
     private final Listener listener;
 
     private long start = -1;
@@ -76,6 +76,16 @@ final class InsertView extends View {
         captionText.setColor(Color.WHITE);
         captionText.setTextAlign(Paint.Align.CENTER);
         setKeepScreenOn(true);
+    }
+
+    /** Fills in the label after the animation has started (when the game is identified late). */
+    void setLabel(String title, Bitmap art, Bitmap logo) {
+        this.title = title == null ? "" : title;
+        this.art = art;
+        this.logo = logo;
+        labelLayout = null;
+        labelLayoutWidth = -1;
+        postInvalidateOnAnimation();
     }
 
     void begin() {
