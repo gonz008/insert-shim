@@ -196,7 +196,7 @@ final class InsertView extends View {
             float near = Math.max(0f, Math.min(1f, (tp + mh - (ys - 12f * u)) / (12f * u)));
             float sa = near * (0.65f + 0.35f * (t >= tFlipEnd ? pIns : 0f));
             if (sa > 0.01f) {
-                float ry = 6f * u, rx = mw / 2f + 5f * u;
+                float ry = 5f * u, rx = mw / 2f + 2f * u;
                 canvas.save();
                 canvas.translate(cx + u, slotY + 0.8f * u);
                 canvas.scale(rx / ry, 1f);
@@ -526,16 +526,21 @@ final class InsertView extends View {
     private static final float K = 0.5523f; // circle-to-bezier constant
 
     // GBA from the back, in body units: 250 x 143 (1.75:1, like the real unit). The rounded ends are the
-    // grips (shading only). Each end: the top straight stops 24 units in, a tighter top corner runs into a
-    // side that bows outward (widest 56% down), then a big round bottom corner into the bottom straight.
+    // grips (shading only). Each end: a compact top corner (radius 13, about 9% of H) that turns 82 degrees,
+    // a side that keeps flaring gently outward to the widest point at 57% of H, then a big round bottom
+    // corner into the bottom straight.
     // A 100-unit (40%) cart sits half-sunk in a slot just behind the back edge; the face's top edge is at
     // 57.5% of the screen height.
     private static final float GBA_BW = 250f, GBA_BH = 143f;
     private static final float GBA_BAND = 4f, GBA_CART_W = 100f, GBA_SLOT_IN = 1.4f, GBA_TOP = 0.575f;
-    // left end, units from the left end / from the top: two cubic segments (top corner + side, bottom corner)
-    private static final float[] GBA_END_A = {24, 0, 9, 0, 0, 30, 0, 80};
-    private static final float[] GBA_END_B = {0, 80, 0, 118, 20, 143, 56, 143};
-    private static final float GBA_CAP_LIFT = 4.5f;
+    // left end, units from the left end / from the top: three cubics (top corner, flaring side, bottom corner)
+    private static final float[][] GBA_END = {
+            {18.873f, 0f, 12.393f, 0f, 6.902f, 4.773f, 6.0f, 11.191f},
+            {6.0f, 11.191f, 1.825f, 40.899f, 0f, 60f, 0f, 82f},
+            {0f, 82f, 0f, 118f, 22f, 143f, 56f, 143f}};
+    // shoulder caps: inner end 44 units in (about 16% of W), wrapping down to 16 (about 11% of H),
+    // 2.6 units thick above the shell's top line
+    private static final float GBA_CAP_IN = 44f, GBA_CAP_DOWN = 16f, GBA_CAP_T = 2.6f;
     private Bitmap gbaBody;
 
     /** Pixels per GBA body unit: the body fills 92% of the width, capped for very wide screens. */
@@ -549,16 +554,19 @@ final class InsertView extends View {
 
     /** GBA outline into `p`, moved down by `dy` px. */
     private void gbaOutline(Path p, float x0, float y0, float u, float dy) {
-        float[] a = GBA_END_A, b = GBA_END_B;
+        float[][] e = GBA_END;
         float t = y0 + dy;
         p.reset();
-        p.moveTo(gx(x0, u, -1, a[0]), t + a[1] * u);
-        p.lineTo(gx(x0, u, 1, a[0]), t + a[1] * u);
-        p.cubicTo(gx(x0, u, 1, a[2]), t + a[3] * u, gx(x0, u, 1, a[4]), t + a[5] * u, gx(x0, u, 1, a[6]), t + a[7] * u);
-        p.cubicTo(gx(x0, u, 1, b[2]), t + b[3] * u, gx(x0, u, 1, b[4]), t + b[5] * u, gx(x0, u, 1, b[6]), t + b[7] * u);
-        p.lineTo(gx(x0, u, -1, b[6]), t + b[7] * u);
-        p.cubicTo(gx(x0, u, -1, b[4]), t + b[5] * u, gx(x0, u, -1, b[2]), t + b[3] * u, gx(x0, u, -1, b[0]), t + b[1] * u);
-        p.cubicTo(gx(x0, u, -1, a[4]), t + a[5] * u, gx(x0, u, -1, a[2]), t + a[3] * u, gx(x0, u, -1, a[0]), t + a[1] * u);
+        p.moveTo(gx(x0, u, -1, e[0][0]), t + e[0][1] * u);
+        p.lineTo(gx(x0, u, 1, e[0][0]), t + e[0][1] * u);
+        for (float[] s : e) {
+            p.cubicTo(gx(x0, u, 1, s[2]), t + s[3] * u, gx(x0, u, 1, s[4]), t + s[5] * u, gx(x0, u, 1, s[6]), t + s[7] * u);
+        }
+        p.lineTo(gx(x0, u, -1, e[2][6]), t + e[2][7] * u);
+        for (int i = e.length - 1; i >= 0; i--) {
+            float[] s = e[i];
+            p.cubicTo(gx(x0, u, -1, s[4]), t + s[5] * u, gx(x0, u, -1, s[2]), t + s[3] * u, gx(x0, u, -1, s[0]), t + s[1] * u);
+        }
         p.close();
     }
 
@@ -568,17 +576,19 @@ final class InsertView extends View {
     }
 
     /**
-     * A shoulder cap (left side in units, mirrored for the right): its bottom is the seam along the shell's
-     * top edge, from 44 units in, round the corner and down to 20 units; its top is that seam lifted
-     * outward by 4.5 units, so it runs straight across, bends down over the corner and tapers off.
-     * Returns {seam x, seam y, outer x, outer y} as flat arrays of points in units.
+     * A shoulder cap (left side in units, mirrored for the right). Its bottom is the seam along the shell's
+     * top edge: from GBA_CAP_IN on the top straight, round the compact corner and a little way down the side.
+     * Its top is the same edge offset outward by the cap's thickness, so the two curves are concentric with no
+     * gap; even along the top, tapering a little at both ends. Returns {seam x, seam y, outer x, outer y}.
      */
     private static float[][] gbaCapPoints() {
         java.util.ArrayList<float[]> sp = new java.util.ArrayList<>();
-        for (int i = 0; i < 10; i++) sp.add(new float[]{44f - i * 2f, 0f});
-        for (int i = 0; i <= 48; i++) {
-            float t = i / 48f, x = bez(GBA_END_A, 0, t), y = bez(GBA_END_A, 1, t);
-            if (y > 20f) break;
+        float x0 = GBA_END[0][0];
+        for (int i = 0; i < 12; i++) sp.add(new float[]{GBA_CAP_IN - i * (GBA_CAP_IN - x0) / 12f, 0f});
+        for (int i = 0; i <= 24; i++) sp.add(new float[]{bez(GBA_END[0], 0, i / 24f), bez(GBA_END[0], 1, i / 24f)});
+        for (int i = 1; i <= 40; i++) {
+            float x = bez(GBA_END[1], 0, i / 40f), y = bez(GBA_END[1], 1, i / 40f);
+            if (y > GBA_CAP_DOWN) break;
             sp.add(new float[]{x, y});
         }
         int n = sp.size();
@@ -588,11 +598,11 @@ final class InsertView extends View {
             float tx = b[0] - a[0], ty = b[1] - a[1], len = (float) Math.hypot(tx, ty);
             if (len == 0) len = 1;
             float nx = -ty / len, ny = tx / len, f = i / (float) (n - 1); // outward: up on the top, out at the corner
-            float lift = GBA_CAP_LIFT * (f < 0.72f ? 1f : (float) Math.pow(Math.max(0f, 1f - (f - 0.72f) / 0.28f), 0.7));
+            float t = GBA_CAP_T * (0.55f + 0.45f * Math.min(1f, f / 0.10f)) * (1f - 0.55f * Math.max(0f, (f - 0.80f) / 0.20f));
             sx[i] = p[0];
             sy[i] = p[1] - GBA_BAND;
-            ox[i] = p[0] + nx * lift;
-            oy[i] = p[1] - GBA_BAND + ny * lift;
+            ox[i] = p[0] + nx * t;
+            oy[i] = p[1] - GBA_BAND + ny * t;
         }
         return new float[][]{sx, sy, ox, oy};
     }
@@ -608,9 +618,8 @@ final class InsertView extends View {
             return;
         }
         p.moveTo(gx(x0, u, side, sx[0]), y0 + sy[0] * u + dy);
-        p.lineTo(gx(x0, u, side, sx[0] + 0.6f), y0 + (sy[0] - 0.4f) * u + dy);
-        p.lineTo(gx(x0, u, side, ox[0] + 0.6f), y0 + (oy[0] + 0.6f) * u + dy);
-        for (int i = 0; i < n; i++) p.lineTo(gx(x0, u, side, ox[i]), y0 + oy[i] * u + dy);
+        p.lineTo(gx(x0, u, side, ox[0] - 1.6f), y0 + oy[0] * u + dy); // angled tip at the inner end
+        for (int i = 1; i < n; i++) p.lineTo(gx(x0, u, side, ox[i]), y0 + oy[i] * u + dy);
         for (int i = n - 1; i >= 0; i--) p.lineTo(gx(x0, u, side, sx[i]), y0 + sy[i] * u + dy);
         p.close();
     }
@@ -744,7 +753,7 @@ final class InsertView extends View {
 
         // snug slot, link port and power switch: real openings in the plastic
         float ys = y0 - GBA_SLOT_IN * u;
-        gbaOpening(c, cx - cw / 2f - 1.8f * u, ys - 1.6f * u, cx + cw / 2f + 1.8f * u, ys + 0.5f * u, 0.8f * u);
+        gbaOpening(c, cx - cw / 2f - 0.8f * u, ys - 1.6f * u, cx + cw / 2f + 0.8f * u, ys + 0.5f * u, 0.6f * u);
         float px0 = cx + cw / 2f + 9f * u, px1 = cx + cw / 2f + 23f * u;
         gbaOpening(c, px0, y0 - 2.4f * u, px1, y0 + 1.6f * u, u);
         rect.set(px0 + 2.2f * u, y0 - 1.2f * u, px1 - 2.2f * u, y0 + 0.2f * u);
@@ -756,7 +765,7 @@ final class InsertView extends View {
             float pxi = px0 + 3.4f * u + i * 1.6f * u;
             c.drawRect(pxi, y0 - 0.9f * u, pxi + 0.7f * u, y0 - 0.3f * u, paint);
         }
-        float sx0 = x0 + 56f * u, sx1 = x0 + 70f * u, kx = sx0 + 3.6f * u;
+        float sx0 = x0 + 52f * u, sx1 = x0 + 66f * u, kx = sx0 + 3.6f * u;
         gbaOpening(c, sx0, y0 - 2f * u, sx1, y0 + 1.4f * u, u);
         rect.set(kx - 1.4f * u, y0 - 1.6f * u, kx + 3.4f * u, y0 + 1.2f * u);
         paint.setColor(0x73000000); // the knob's shadow in the slot
@@ -771,14 +780,14 @@ final class InsertView extends View {
 
         // shoulder caps: separate grey parts sitting on the top edge, a soft shadow under each
         float[][] cp = gbaCapPoints();
-        paint.setColor(0x4D000000);
+        paint.setColor(0x47000000);
         for (int side = -1; side <= 1; side += 2) {
-            gbaCap(path2, cp, x0, y0, u, side, false, 1.2f * u);
+            gbaCap(path2, cp, x0, y0, u, side, false, 0.8f * u);
             c.drawPath(path2, paint);
         }
         for (int side = -1; side <= 1; side += 2) {
             gbaCap(path2, cp, x0, y0, u, side, false, 0f);
-            paint.setShader(new LinearGradient(0, y0 - (GBA_BAND + GBA_CAP_LIFT) * u, 0, y0 + 14f * u,
+            paint.setShader(new LinearGradient(0, y0 - (GBA_BAND + GBA_CAP_T) * u, 0, y0 + 12f * u,
                     0xFFDCDCE4, 0xFF9898A6, Shader.TileMode.CLAMP));
             c.drawPath(path2, paint);
             paint.setShader(null);
@@ -788,10 +797,10 @@ final class InsertView extends View {
             c.save();
             c.clipPath(path2);
             gbaCap(path3, cp, x0, y0, u, side, true, 0f); // darker underside along the seam
-            stroke.setColor(0x73242433);
-            stroke.setStrokeWidth(2.6f * u);
+            stroke.setColor(0x66242433);
+            stroke.setStrokeWidth(1.6f * u);
             c.drawPath(path3, stroke);
-            gbaCap(path3, cp, x0, y0, u, side, true, -3f * u); // light along its top
+            gbaCap(path3, cp, x0, y0, u, side, true, -GBA_CAP_T * 0.8f * u); // light along its top
             stroke.setColor(0x73FFFFFF);
             stroke.setStrokeWidth(0.6f * u);
             c.drawPath(path3, stroke);
@@ -929,10 +938,12 @@ final class InsertView extends View {
         float w = r.width(), h = r.height();
         float corner = style.corner * Math.min(w, h) * 2;
 
-        // drop shadow
-        paint.setColor(0x55000000);
-        shadowRect.set(r.left + w * 0.03f, r.top + h * 0.03f, r.right + w * 0.03f, r.bottom + h * 0.03f);
-        c.drawRoundRect(shadowRect, corner, corner, paint);
+        // drop shadow (not on the GBA's back view: its cart stands in a slot, with a contact shadow instead)
+        if (kind != BACK) {
+            paint.setColor(0x55000000);
+            shadowRect.set(r.left + w * 0.03f, r.top + h * 0.03f, r.right + w * 0.03f, r.bottom + h * 0.03f);
+            c.drawRoundRect(shadowRect, corner, corner, paint);
+        }
 
         // body
         path.reset();
