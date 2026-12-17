@@ -79,9 +79,23 @@ final class LaunchCover implements InsertView.Listener {
             boolean isGame = r.rom != null || r.core != null;
             final String p = plat;
             main.post(() -> show(isGame, p, title, art));
+            if (isGame && r.rom == null) fillLabelFromHistory();
         }, "Identify");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Background thread: RetroArch's History playlist names the game once it has loaded. */
+    private void fillLabelFromHistory() {
+        long wallT0 = System.currentTimeMillis() - (SystemClock.uptimeMillis() - t0);
+        String rom = History.waitForEntry(wallT0, 4000);
+        Diag.log("history: " + (rom != null ? rom : "nothing new") + " at " + (SystemClock.uptimeMillis() - t0) + " ms");
+        if (rom == null) return;
+        ArtFinder.Art art = ArtFinder.find(rom, null, 250);
+        String title = ShimLogic.titleFromPath(rom);
+        main.post(() -> {
+            if (!ended && anim != null) anim.setLabel(title, art.picture, art.logo);
+        });
     }
 
     private void show(boolean isGame, String plat, String title, ArtFinder.Art art) {
