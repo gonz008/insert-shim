@@ -502,30 +502,11 @@ final class InsertView extends View {
                 stroke.setColor(0x24FFFFFF);
                 c.drawLine(bx0 + br * 1.2f, by1 + 0.6f * m, bx1 - br * 1.2f, by1 + 0.6f * m, stroke);
 
-                // battery cover: only its seam and latch ridges, moulded in the same plastic (lower half off-screen)
-                float vx0 = cx - 28f * m, vy0 = y0 + 42f * m, vx1 = cx + 28f * m, vy1 = y0 + 68f * m;
-                rect.set(vx0, vy0, vx1, vy1);
-                stroke.setColor(0x38000000);
-                stroke.setStrokeWidth(1.1f);
-                c.drawRoundRect(rect, 4f * m, 4f * m, stroke);
-                rect.set(vx0 + 0.7f * m, vy0 + 0.7f * m, vx1 - 0.7f * m, vy1 - 0.7f * m);
-                stroke.setColor(0x12FFFFFF);
-                stroke.setStrokeWidth(1f);
-                c.drawRoundRect(rect, 3.4f * m, 3.4f * m, stroke);
-                stroke.setStrokeWidth(0.5f * m);
-                for (int i = 0; i < 5; i++) {
-                    float ly = vy0 + 3f * m + i * 1.2f * m;
-                    stroke.setColor(0x29000000);
-                    c.drawLine(cx - 8f * m, ly, cx + 8f * m, ly, stroke);
-                    stroke.setColor(0x0FFFFFFF);
-                    c.drawLine(cx - 8f * m, ly + 0.45f * m, cx + 8f * m, ly + 0.45f * m, stroke);
-                }
-
                 // tri-wing screws
                 gbaScrew(c, x0 + 14f * m, y0 + 11f * m, m);
                 gbaScrew(c, x1 - 14f * m, y0 + 11f * m, m);
-                gbaScrew(c, x0 + 13f * m, y0 + 48f * m, m);
-                gbaScrew(c, x1 - 13f * m, y0 + 48f * m, m);
+                gbaScrew(c, x0 + 13f * m, y0 + 37f * m, m);
+                gbaScrew(c, x1 - 13f * m, y0 + 37f * m, m);
                 break;
             }
             case ShimLogic.Style.GG: {
@@ -587,9 +568,9 @@ final class InsertView extends View {
     private static final float K = 0.5523f; // circle-to-bezier constant
 
     // GBA body, in mm: the real unit is 144.5 x 82 mm. Here it is 58% of the screen height tall, with its
-    // top edge at 58%, so only the top ~60 mm shows. The open cart bay on the back is 61 x 21 mm, and a
+    // top edge at 68%, so only the top ~45 mm shows. The open cart bay on the back is 61 x 21 mm, and a
     // seated cart sticks 15 mm out of the top.
-    private static final float GBA_DH = 0.58f, GBA_SLOT = 0.58f, GBA_W = 144.5f, GBA_H = 82f;
+    private static final float GBA_DH = 0.58f, GBA_SLOT = 0.68f, GBA_W = 144.5f, GBA_H = 82f;
     private static final float GBA_CART_W = 57.5f, GBA_BAY_W = 61f, GBA_BAY_D = 21f, GBA_STICK_OUT = 15f;
     private static final float GBA_RT = 14f, GBA_SIDE = 40f, GBA_RX = 40f;
 
