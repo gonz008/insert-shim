@@ -51,7 +51,6 @@ final class InsertView extends View {
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final TextPaint labelText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint captionText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final RectF cartRect = new RectF();
     private final RectF shadowRect = new RectF();
@@ -73,8 +72,6 @@ final class InsertView extends View {
         stroke.setStyle(Paint.Style.STROKE);
         labelText.setColor(0xFF1A1A1E);
         labelText.setFakeBoldText(true);
-        captionText.setColor(Color.WHITE);
-        captionText.setTextAlign(Paint.Align.CENTER);
         setKeepScreenOn(true);
     }
 
@@ -175,15 +172,6 @@ final class InsertView extends View {
         drawConsole(canvas, w, h, slotY, mw, ledOn);
         canvas.restore();
 
-        // Caption above everything while the cart is on screen.
-        float captionAlpha = t < T_HOLD ? clamp01(t / 300f) : 1 - clamp01((t - T_HOLD) / 300f);
-        if (captionAlpha > 0 && !title.isEmpty()) {
-            captionText.setTextSize(h * 0.045f);
-            captionText.setAlpha((int) (captionAlpha * 220));
-            CharSequence c = TextUtils.ellipsize(title, captionText, w * 0.85f, TextUtils.TruncateAt.END);
-            canvas.drawText(c, 0, c.length(), cx, h * 0.10f, captionText);
-        }
-
         // Fade to black.
         if (!holdAfterInsert && t > T_FADE) {
             paint.setShader(null);
@@ -236,22 +224,44 @@ final class InsertView extends View {
         paint.setColor(blend(style.consoleTop, 0xFF000000, 0.12f));
         c.drawRoundRect(rect, deckH * 0.3f, deckH * 0.3f, paint);
 
+        // darker lower band (two-tone consoles)
+        if (style.consoleBand != 0) {
+            paint.setColor(style.consoleBand);
+            c.drawRect(left, slotY + h * 0.16f, right, h * 1.05f, paint);
+            paint.setColor(0x22FFFFFF);
+            c.drawRect(left, slotY + h * 0.16f, right, slotY + h * 0.16f + Math.max(1.5f, h * 0.003f), paint);
+        }
+
         // a groove across the face
         paint.setColor(blend(style.consoleBottom, 0xFF000000, 0.25f));
         c.drawRect(left + r, slotY + h * 0.135f, right - r, slotY + h * 0.135f + Math.max(2, h * 0.004f), paint);
 
-        // slider switches on the left of the face
+        // buttons on the left of the face
+        int recess = blend(style.consoleTop, 0xFF000000, 0.30f);
         for (int i = 0; i < style.buttons; i++) {
-            float bw = w * 0.075f, bh = h * 0.026f;
-            float bx = left + w * 0.07f + i * (bw + w * 0.035f), by = slotY + h * 0.07f;
-            rect.set(bx - h * 0.006f, by - h * 0.006f, bx + bw + h * 0.006f, by + bh + h * 0.006f);
-            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.30f));
-            c.drawRoundRect(rect, bh, bh, paint);
-            rect.set(bx, by, bx + bw, by + bh);
-            paint.setColor(style.consoleAccent);
-            c.drawRoundRect(rect, bh / 2f, bh / 2f, paint);
-            paint.setColor(0x33FFFFFF);
-            c.drawRect(bx + bw * 0.15f, by + bh * 0.2f, bx + bw * 0.85f, by + bh * 0.35f, paint);
+            if (style.buttonShape == ShimLogic.Style.ROUND) {
+                float br = h * 0.024f;
+                float bx = left + w * 0.09f + i * br * 3.0f, by = slotY + h * 0.085f - i * br * 0.9f;
+                paint.setColor(recess);
+                c.drawCircle(bx, by, br * 1.22f, paint);
+                paint.setColor(style.consoleAccent);
+                c.drawCircle(bx, by, br, paint);
+                paint.setColor(0x40FFFFFF);
+                c.drawCircle(bx - br * 0.3f, by - br * 0.35f, br * 0.35f, paint);
+            } else {
+                boolean keys = style.buttonShape == ShimLogic.Style.RECT;
+                float bw = w * (keys ? 0.065f : 0.075f), bh = h * (keys ? 0.034f : 0.026f);
+                float bx = left + w * 0.07f + i * (bw + w * 0.035f), by = slotY + h * (keys ? 0.06f : 0.07f);
+                float rr = keys ? bh * 0.18f : bh;
+                rect.set(bx - h * 0.006f, by - h * 0.006f, bx + bw + h * 0.006f, by + bh + h * 0.006f);
+                paint.setColor(recess);
+                c.drawRoundRect(rect, rr, rr, paint);
+                rect.set(bx, by, bx + bw, by + bh);
+                paint.setColor(style.consoleAccent);
+                c.drawRoundRect(rect, keys ? rr : bh / 2f, keys ? rr : bh / 2f, paint);
+                paint.setColor(0x33FFFFFF);
+                c.drawRect(bx + bw * 0.15f, by + bh * 0.2f, bx + bw * 0.85f, by + bh * 0.35f, paint);
+            }
         }
 
         // top highlight
@@ -267,13 +277,15 @@ final class InsertView extends View {
         // power light
         float lx = right - w * 0.07f, ly = slotY + h * 0.08f, lr = h * 0.012f;
         if (ledOn > 0) {
-            paint.setShader(new RadialGradient(lx, ly, lr * 6, Color.argb((int) (120 * ledOn), 255, 60, 48),
-                    Color.argb(0, 255, 60, 48), Shader.TileMode.CLAMP));
+            int lc = style.ledColor;
+            paint.setShader(new RadialGradient(lx, ly, lr * 6,
+                    Color.argb((int) (120 * ledOn), Color.red(lc), Color.green(lc), Color.blue(lc)),
+                    Color.argb(0, Color.red(lc), Color.green(lc), Color.blue(lc)), Shader.TileMode.CLAMP));
             c.drawCircle(lx, ly, lr * 6, paint);
             paint.setShader(null);
         }
-        int off = 0xFF3A1212;
-        int on = 0xFFFF3B30;
+        int on = style.ledColor;
+        int off = blend(on, 0xFF000000, 0.78f);
         paint.setColor(blend(off, on, ledOn));
         c.drawCircle(lx, ly, lr, paint);
     }
@@ -297,7 +309,20 @@ final class InsertView extends View {
 
         // body
         path.reset();
-        if (style.roundTop) {
+        if (style.notch) {
+            // handheld cart: the top-right corner is cut off at an angle
+            float cut = Math.min(w, h) * 0.16f;
+            path.moveTo(r.left + corner, r.top);
+            path.lineTo(r.right - cut, r.top);
+            path.lineTo(r.right, r.top + cut);
+            path.lineTo(r.right, r.bottom - corner);
+            path.quadTo(r.right, r.bottom, r.right - corner, r.bottom);
+            path.lineTo(r.left + corner, r.bottom);
+            path.quadTo(r.left, r.bottom, r.left, r.bottom - corner);
+            path.lineTo(r.left, r.top + corner);
+            path.quadTo(r.left, r.top, r.left + corner, r.top);
+            path.close();
+        } else if (style.roundTop) {
             float top = Math.min(w, h) * 0.22f;
             float[] radii = {top, top, top, top, corner, corner, corner, corner};
             path.addRoundRect(r, radii, Path.Direction.CW);

@@ -45,6 +45,8 @@ public class WatchService extends AccessibilityService {
             Pattern.compile("Force stopping ([A-Za-z0-9_.]+) ");
 
     private int lastPid = -1;
+    private final RootShell shell = new RootShell();
+    private int rawLogged = 0;
     /** Emulator packages with a live process, kept up to date from the log (log thread only). */
     private final java.util.Set<String> alive = new java.util.HashSet<>();
 
@@ -104,11 +106,25 @@ public class WatchService extends AccessibilityService {
     private void handle(String line) {
         Matcher m;
 
+        // Diagnostics: keep a few raw system lines about emulators, to check their wording.
+        if (rawLogged < 60 && (line.contains("retroarch") || line.contains("duckstation"))) {
+            rawLogged++;
+            Diag.log("raw: " + (line.length() > 170 ? line.substring(0, 170) : line));
+        }
+
         if (line.contains("START u")) {
             m = START_ACTIVITY.matcher(line);
             if (!m.find()) return;
             String pkg = m.group(1);
-            if (!isEmulator(pkg) || alive.contains(pkg)) return; // already running: a resume, no cover
+            if (!isEmulator(pkg)) return;
+            // Ask directly whether it's running (the log doesn't always say when it closed).
+            Boolean running = shell.isRunning(pkg);
+            if (running == null) running = alive.contains(pkg);
+            if (running) {
+                alive.add(pkg);
+                return; // already running: a resume, no cover
+            }
+            alive.remove(pkg);
             long t0 = SystemClock.uptimeMillis();
             Diag.log("emulator requested (not running): " + pkg + ", cover up early");
             main.post(() -> {
@@ -178,6 +194,7 @@ public class WatchService extends AccessibilityService {
         Process p = logcat;
         if (p != null) p.destroy();
         if (romWatch != null) romWatch.stop();
+        shell.close();
         main.post(() -> {
             if (current != null) current.end();
             current = null;
