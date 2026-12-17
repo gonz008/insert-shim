@@ -32,8 +32,8 @@ final class InsertView extends View {
         void onFinished();
     }
 
-    /** How the media goes in: straight down a top slot, flipped into a handheld, into a front door, or into a disc lid. */
-    private static final int TOP = 0, FLIP = 1, FRONT_DOOR = 2, LID = 3;
+    /** How the media goes in: straight down a top slot, flipped into a handheld, or laid into a disc lid. */
+    private static final int TOP = 0, FLIP = 1, LID = 3;
     private final int kind;
     // Timeline (ms): drop in, hold so the label reads, [flip], insert (clunk), fade.
     private final long tLand = 380, tHold, tFlipEnd, tInsert, tFade, tEnd;
@@ -59,7 +59,6 @@ final class InsertView extends View {
     private final RectF cartRect = new RectF();
     private final RectF shadowRect = new RectF();
     private final RectF logoDst = new RectF();
-    private final RectF doorTmp = new RectF();
     private final RectF labelRect = new RectF();
     private final Path path = new Path();
     private final Rect src = new Rect();
@@ -75,12 +74,11 @@ final class InsertView extends View {
         this.logo = logo;
         this.listener = listener;
         if (style.handheld()) kind = FLIP;
-        else if (style.layout == ShimLogic.Style.FRONT) kind = FRONT_DOOR;
         else if (style.layout == ShimLogic.Style.DISC_LID) kind = LID;
         else kind = TOP;
         tHold = kind == FLIP ? 1000 : 900;
         tFlipEnd = kind == FLIP ? tHold + 280 : tHold;
-        long dur = kind == FLIP ? 330 : kind == FRONT_DOOR ? 480 : kind == LID ? 520 : 350;
+        long dur = kind == FLIP ? 330 : kind == LID ? 520 : 350;
         tInsert = tFlipEnd + dur;
         tFade = tInsert + 200;
         tEnd = tInsert + 500;
@@ -128,12 +126,6 @@ final class InsertView extends View {
 
     private static float smooth(float x) { return x * x * (3 - 2 * x); }
 
-    /** The NES-style front door on the console face. */
-    private RectF doorRect(int w, int h, float slotY, float mediaWidth) {
-        float dw = mediaWidth * 0.95f;
-        doorTmp.set(w / 2f - dw / 2f, slotY + h * 0.045f, w / 2f + dw / 2f, slotY + h * 0.125f);
-        return doorTmp;
-    }
 
     private static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -154,7 +146,6 @@ final class InsertView extends View {
         float cx = w / 2f;
 
         float restTop = slotY + mh * 0.10f - mh;   // sitting just in the slot
-        if (kind == FRONT_DOOR) restTop = slotY - mh - h * 0.02f; // held just above the console
         if (kind == LID) restTop = slotY - mh * 0.95f;            // held above the lid
         float top;
         if (t < tLand) {
@@ -206,26 +197,6 @@ final class InsertView extends View {
             canvas.restore();
             if (handheld) drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
             else drawConsole(canvas, w, h, slotY, mw, ledOn);
-        } else if (kind == FRONT_DOOR) {
-            // Front-loader: the cart slides back into the door, shrinking with distance.
-            drawConsole(canvas, w, h, slotY, mw, ledOn);
-            float e = smooth(pIns);
-            float scale = lerp(1f, 0.34f, e);
-            float doorCY = slotY + h * 0.085f;
-            float ccy = lerp(top + mh / 2f, doorCY, e);
-            int alpha = (int) (255 * (pIns < 0.7f ? 1f : Math.max(0f, 1f - (pIns - 0.7f) / 0.3f)));
-            if (alpha > 0) {
-                canvas.save();
-                if (pIns > 0.55f) canvas.clipRect(doorRect(w, h, slotY, mw)); // inside the door now
-                canvas.saveLayerAlpha(0, 0, w, h, alpha);
-                canvas.translate(cx, ccy);
-                canvas.scale(scale, scale);
-                canvas.translate(-cx, -(top + mh / 2f));
-                cartRect.set(cx - mw / 2f, top, cx + mw / 2f, top + mh);
-                drawCart(canvas, cartRect, false);
-                canvas.restore();
-                canvas.restore();
-            }
         } else {
             // Top-loading disc: lowered flat into the round lid, which then closes.
             drawConsole(canvas, w, h, slotY, mw, ledOn);
@@ -360,18 +331,6 @@ final class InsertView extends View {
         paint.setColor(0x40FFFFFF);
         c.drawRect(left + r, slotY, right - r, slotY + Math.max(2, h * 0.004f), paint);
 
-        if (style.layout == ShimLogic.Style.FRONT) {
-            // front-loader: a door in the face instead of a slot on top
-            RectF d = doorRect(w, h, slotY, mediaWidth);
-            float e = h * 0.008f;
-            rect.set(d.left - e, d.top - e, d.right + e, d.bottom + e);
-            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.25f));
-            c.drawRoundRect(rect, h * 0.01f, h * 0.01f, paint);
-            paint.setColor(0xFF0A0A0C);
-            c.drawRoundRect(d, h * 0.006f, h * 0.006f, paint);
-            return;
-        }
-
         // slot opening
         float sw = mediaWidth * (disc ? 1.02f : 1.10f), sh = h * (disc ? 0.016f : 0.022f);
         rect.set(w / 2f - sw / 2f, slotY - sh * 0.15f, w / 2f + sw / 2f, slotY + sh);
@@ -381,50 +340,145 @@ final class InsertView extends View {
 
     // ----------------------------------------------------------------- handheld
 
-    /** Upright or wide handheld: the cart goes into the top edge; the screen powers on with the clunk. */
+    /** Handheld bodies. The cart goes into the top (back) edge; the screen powers on with the clunk. */
     private void drawHandheld(Canvas c, int w, int h, float slotY, float mediaWidth, float power, float ledOn) {
         float cx = w / 2f;
-        boolean upright = style.layout == ShimLogic.Style.PORTRAIT;
-        float bw = upright ? h * 0.78f : w * 0.90f;
-        float x0 = cx - bw / 2f, x1 = cx + bw / 2f;
-        float rad = h * 0.05f;
-
-        rect.set(x0, slotY, x1, h * 1.2f);
-        paint.setShader(new LinearGradient(0, slotY, 0, h, style.consoleTop, style.consoleBottom, Shader.TileMode.CLAMP));
-        c.drawRoundRect(rect, rad, rad, paint);
-        paint.setShader(null);
-        // ridge along the top edge where the cart goes in
-        paint.setColor(0x2E000000);
-        c.drawRect(x0 + rad, slotY + h * 0.012f, x1 - rad, slotY + h * 0.012f + Math.max(1.5f, h * 0.004f), paint);
-
-        int dark = blend(style.consoleTop, 0xFF000000, 0.55f);
-        if (upright) {
-            float bx0 = x0 + bw * 0.09f, by0 = slotY + h * 0.06f, bx1 = x1 - bw * 0.09f, by1 = slotY + h * 0.30f;
-            rect.set(bx0, by0, bx1, by1);
-            paint.setColor(style.bezel);
-            c.drawRoundRect(rect, h * 0.016f, h * 0.016f, paint);
-            drawScreen(c, bx0 + bw * 0.17f, by0 + h * 0.025f, bx1 - bw * 0.17f, by1 - h * 0.025f, h, power);
-            drawLed(c, bx0 + bw * 0.07f, by0 + (by1 - by0) * 0.42f, h, ledOn);
-            drawDpad(c, x0 + bw * 0.24f, slotY + h * 0.39f, h * 0.085f, dark);
-            for (int i = 0; i < 2; i++) drawFaceButton(c, x1 - bw * 0.30f + i * bw * 0.13f, slotY + h * 0.40f - i * h * 0.03f, h * 0.026f);
-            paint.setColor(blend(style.consoleTop, 0xFF000000, 0.35f));
-            for (int i = 0; i < 2; i++) {
-                float px = cx - bw * 0.11f + i * bw * 0.13f, py = slotY + h * 0.465f;
-                rect.set(px, py, px + bw * 0.09f, py + h * 0.014f);
-                c.drawRoundRect(rect, h * 0.007f, h * 0.007f, paint);
+        int dark = blend(style.consoleTop, 0xFF000000, 0.62f);
+        int recess = blend(style.consoleTop, 0xFF000000, 0.18f);
+        switch (style.model) {
+            case ShimLogic.Style.GB:
+            case ShimLogic.Style.GBC: {
+                boolean gb = style.model == ShimLogic.Style.GB;
+                float bw = h * 0.74f, x0 = cx - bw / 2f, x1 = cx + bw / 2f, y0 = slotY;
+                bodyRect(c, x0, y0, x1, h, h * 0.03f);
+                // ridges either side of the slot
+                paint.setColor(0x2E000000);
+                for (int sx = -1; sx <= 1; sx += 2)
+                    for (int i = 0; i < 3; i++) {
+                        float xx = cx + sx * (mediaWidth * 0.65f + i * h * 0.012f);
+                        c.drawRect(xx, y0 + h * 0.004f, xx + h * 0.004f, y0 + h * 0.024f, paint);
+                    }
+                // screen bezel (the original has a big rounded lower-right corner)
+                float bx0 = x0 + bw * 0.08f, by0 = y0 + h * 0.055f, bx1 = x1 - bw * 0.08f, by1 = y0 + h * 0.30f;
+                float br = h * 0.022f, brr = gb ? h * 0.07f : br;
+                rect.set(bx0, by0, bx1, by1);
+                path.reset();
+                path.addRoundRect(rect, new float[]{br, br, br, br, brr, brr, br, br}, Path.Direction.CW);
+                paint.setColor(style.bezel);
+                c.drawPath(path, paint);
+                paint.setShader(new LinearGradient(0, by0, 0, by1, 0x10FFFFFF, 0x1A000000, Shader.TileMode.CLAMP));
+                c.drawPath(path, paint);
+                paint.setShader(null);
+                if (gb) { // two thin coloured lines across the top of the bezel
+                    paint.setColor(0xFF8A2C5A);
+                    c.drawRect(bx0 + bw * 0.04f, by0 + h * 0.014f, bx1 - bw * 0.04f, by0 + h * 0.017f, paint);
+                    paint.setColor(0xFF2C3C7A);
+                    c.drawRect(bx0 + bw * 0.04f, by0 + h * 0.021f, bx1 - bw * 0.04f, by0 + h * 0.024f, paint);
+                }
+                drawScreen(c, bx0 + bw * 0.19f, by0 + h * 0.035f, bx1 - bw * 0.11f, by1 - h * 0.03f, h, power, h * 0.006f);
+                drawLed(c, bx0 + bw * 0.075f, by0 + (by1 - by0) * 0.45f, h, ledOn);
+                // D-pad in a round recess; A/B in a slanted capsule; slanted start/select; speaker slots
+                drawDpad(c, x0 + bw * 0.23f, y0 + h * 0.395f, h * 0.095f, dark, recess);
+                float ang = -25f;
+                paint.setColor(recess);
+                capsule(c, x1 - bw * 0.25f, y0 + h * 0.385f, bw * 0.30f, h * 0.040f, ang);
+                double a = Math.toRadians(ang);
+                for (int i = -1; i <= 1; i += 2) {
+                    drawFaceButton(c, x1 - bw * 0.25f + i * bw * 0.075f * (float) Math.cos(a),
+                            y0 + h * 0.385f + i * bw * 0.075f * (float) Math.sin(a), h * 0.028f, recess);
+                }
+                for (int i = -1; i <= 1; i += 2) {
+                    paint.setColor(recess);
+                    capsule(c, cx + i * bw * 0.07f, y0 + h * 0.475f, bw * 0.10f, h * 0.011f, ang);
+                    paint.setColor(blend(style.consoleTop, 0xFF000000, 0.40f));
+                    capsule(c, cx + i * bw * 0.07f, y0 + h * 0.475f, bw * 0.085f, h * 0.007f, ang);
+                }
+                paint.setColor(0x47000000);
+                for (int i = 0; i < 6; i++) capsule(c, x1 - bw * 0.12f + i * bw * 0.032f, y0 + h * 0.47f, bw * 0.12f, h * 0.006f, -60f);
+                break;
             }
-        } else {
-            float sw = bw * 0.40f;
-            float sx0 = cx - sw / 2f, sx1 = cx + sw / 2f, sy0 = slotY + h * 0.07f, sy1 = slotY + h * 0.34f;
-            rect.set(sx0 - bw * 0.035f, sy0 - h * 0.025f, sx1 + bw * 0.035f, sy1 + h * 0.025f);
-            paint.setColor(style.bezel);
-            c.drawRoundRect(rect, h * 0.016f, h * 0.016f, paint);
-            drawScreen(c, sx0, sy0, sx1, sy1, h, power);
-            drawDpad(c, x0 + bw * 0.14f, slotY + h * 0.22f, h * 0.09f, dark);
-            drawLed(c, x0 + bw * 0.14f, slotY + h * 0.10f, h, ledOn);
-            for (int i = 0; i < 2; i++) drawFaceButton(c, x1 - bw * 0.17f + i * bw * 0.07f, slotY + h * 0.235f - i * h * 0.035f, h * 0.026f);
+            case ShimLogic.Style.GBA: {
+                float bw = w * 0.90f, x0 = cx - bw / 2f, x1 = cx + bw / 2f, y0 = slotY + h * 0.02f;
+                float r = bw * 0.27f; // capsule ends: the body is a wide pill
+                // curved shoulder buttons hugging the top corners
+                stroke.setStrokeWidth(h * 0.034f);
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+                stroke.setColor(blend(style.consoleTop, 0xFFFFFFFF, 0.40f));
+                float or = r + h * 0.018f;
+                rect.set(x0 + r - or, y0 + r - or, x0 + r + or, y0 + r + or);
+                c.drawArc(rect, 194.4f, 61.2f, false, stroke);
+                rect.set(x1 - r - or, y0 + r - or, x1 - r + or, y0 + r + or);
+                c.drawArc(rect, 284.4f, 61.2f, false, stroke);
+                stroke.setStrokeCap(Paint.Cap.BUTT);
+                bodyRect(c, x0, y0, x1, h, r);
+                float sw = bw * 0.42f, sx0 = cx - sw / 2f, sx1 = cx + sw / 2f, sy0 = y0 + h * 0.075f, sy1 = y0 + h * 0.335f;
+                rect.set(sx0 - bw * 0.035f, sy0 - h * 0.03f, sx1 + bw * 0.035f, sy1 + h * 0.035f);
+                paint.setColor(style.bezel);
+                c.drawRoundRect(rect, h * 0.03f, h * 0.03f, paint);
+                drawScreen(c, sx0, sy0, sx1, sy1, h, power, h * 0.006f);
+                drawDpad(c, x0 + bw * 0.17f, y0 + h * 0.24f, h * 0.10f, dark, recess);
+                drawLed(c, x0 + bw * 0.24f, y0 + h * 0.11f, h, ledOn);
+                double a = Math.toRadians(-20);
+                for (int i = -1; i <= 1; i += 2) {
+                    drawFaceButton(c, x1 - bw * 0.17f + i * bw * 0.045f * (float) Math.cos(a),
+                            y0 + h * 0.24f + i * bw * 0.045f * (float) Math.sin(a), h * 0.030f, recess);
+                }
+                paint.setColor(recess);
+                for (int i = 0; i < 2; i++) c.drawCircle(x0 + bw * 0.13f + i * bw * 0.05f, y0 + h * 0.36f, h * 0.011f, paint);
+                paint.setColor(0x59000000);
+                for (int rr = 0; rr < 3; rr++)
+                    for (int cc = 0; cc < 3; cc++)
+                        c.drawCircle(x1 - bw * 0.20f + cc * h * 0.022f, y0 + h * 0.34f + rr * h * 0.022f, h * 0.005f, paint);
+                break;
+            }
+            case ShimLogic.Style.GG: {
+                float bw = w * 0.94f, x0 = cx - bw / 2f, x1 = cx + bw / 2f, y0 = slotY;
+                bodyRect(c, x0, y0, x1, h, h * 0.08f);
+                float sw = bw * 0.40f, sx0 = cx - sw / 2f, sx1 = cx + sw / 2f, sy0 = y0 + h * 0.075f, sy1 = y0 + h * 0.33f;
+                rect.set(sx0 - bw * 0.06f, sy0 - h * 0.04f, sx1 + bw * 0.06f, sy1 + h * 0.05f);
+                paint.setColor(style.bezel);
+                c.drawRoundRect(rect, h * 0.025f, h * 0.025f, paint);
+                drawScreen(c, sx0, sy0, sx1, sy1, h, power, h * 0.004f);
+                int pad = blend(style.consoleTop, 0xFF000000, 0.35f), rec = blend(style.consoleTop, 0xFF000000, 0.10f);
+                drawDpad(c, x0 + bw * 0.14f, y0 + h * 0.22f, h * 0.10f, pad, rec);
+                drawLed(c, x0 + bw * 0.14f, y0 + h * 0.085f, h, ledOn);
+                int brec = blend(style.consoleTop, 0xFF000000, 0.12f);
+                for (int i = 0; i < 2; i++) drawFaceButton(c, x1 - bw * 0.20f + i * bw * 0.075f, y0 + h * 0.235f - i * h * 0.02f, h * 0.032f, brec);
+                drawFaceButton(c, x1 - bw * 0.14f, y0 + h * 0.11f, h * 0.014f, brec);
+                paint.setColor(0x66000000);
+                for (int i = 0; i < 4; i++) capsule(c, x0 + bw * 0.09f, y0 + h * 0.36f + i * h * 0.022f, bw * 0.06f, h * 0.005f, 0f);
+                break;
+            }
+            default: { // NDS, closed: the card goes into Slot 1 on the back edge, between the hinge knuckles
+                float bw = w * 0.80f, x0 = cx - bw / 2f, x1 = cx + bw / 2f, y0 = slotY + h * 0.012f;
+                float r = h * 0.06f;
+                bodyRect(c, x0, y0, x1, h, r);
+                // lid seam with a soft gloss
+                rect.set(x0 + bw * 0.03f, y0 + h * 0.07f, x1 - bw * 0.03f, h * 1.3f);
+                paint.setShader(new LinearGradient(x0, y0, x1, h,
+                        new int[]{0x38FFFFFF, 0x00FFFFFF, 0x14FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(rect, r * 0.8f, r * 0.8f, paint);
+                paint.setShader(null);
+                stroke.setColor(0x1A000000);
+                stroke.setStrokeWidth(2);
+                c.drawRoundRect(rect, r * 0.8f, r * 0.8f, stroke);
+                // hinge knuckles at the back corners
+                for (int sx = -1; sx <= 1; sx += 2) {
+                    float hx0 = sx < 0 ? x0 + bw * 0.04f : x1 - bw * 0.04f - bw * 0.22f;
+                    rect.set(hx0, y0 - h * 0.02f, hx0 + bw * 0.22f, y0 + h * 0.05f);
+                    paint.setShader(new LinearGradient(0, y0 - h * 0.02f, 0, y0 + h * 0.05f,
+                            new int[]{blend(style.consoleTop, 0xFFFFFFFF, 0.30f), style.consoleTop, blend(style.consoleTop, 0xFF000000, 0.25f)},
+                            null, Shader.TileMode.CLAMP));
+                    c.drawRoundRect(rect, h * 0.03f, h * 0.03f, paint);
+                    paint.setShader(null);
+                }
+                drawLed(c, x1 - bw * 0.07f, y0 + h * 0.015f, h, ledOn);
+                rect.set(cx - bw * 0.16f, y0 + h * 0.19f, cx + bw * 0.16f, y0 + h * 0.31f);
+                paint.setColor(0x0D000000);
+                c.drawOval(rect, paint);
+                break;
+            }
         }
-
         // slot opening on the top edge
         float sw2 = mediaWidth * 1.10f, sh2 = h * 0.022f;
         rect.set(cx - sw2 / 2f, slotY - sh2 * 0.15f, cx + sw2 / 2f, slotY + sh2 * 0.55f);
@@ -432,35 +486,64 @@ final class InsertView extends View {
         c.drawRoundRect(rect, sh2 * 0.3f, sh2 * 0.3f, paint);
     }
 
-    private void drawScreen(Canvas c, float x0, float y0, float x1, float y1, int h, float power) {
+    /** Handheld body: rounded, lit from the top, running off the bottom of the screen. */
+    private void bodyRect(Canvas c, float x0, float y0, float x1, int h, float radius) {
+        rect.set(x0, y0, x1, h * 1.3f);
+        paint.setShader(new LinearGradient(0, y0, 0, h,
+                new int[]{blend(style.consoleTop, 0xFFFFFFFF, 0.10f), style.consoleTop, style.consoleBottom},
+                new float[]{0f, 0.25f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, radius, radius, paint);
+        paint.setShader(null);
+        stroke.setColor(0x1AFFFFFF);
+        stroke.setStrokeWidth(2);
+        c.drawRoundRect(rect, radius, radius, stroke);
+    }
+
+    /** A rotated rounded bar in the current paint colour. */
+    private void capsule(Canvas c, float cx, float cy, float len, float r, float degrees) {
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(degrees);
+        rect.set(-len / 2f, -r, len / 2f, r);
+        c.drawRoundRect(rect, r, r, paint);
+        c.restore();
+    }
+
+    private void drawScreen(Canvas c, float x0, float y0, float x1, float y1, int h, float power, float r) {
         rect.set(x0, y0, x1, y1);
-        float r = h * 0.012f;
         paint.setColor(blend(style.screenOff, style.screenOn, power));
         c.drawRoundRect(rect, r, r, paint);
-        if (power > 0) {
-            paint.setShader(new LinearGradient(x0, y0, x1, y1,
-                    new int[]{Color.argb((int) (46 * power), 255, 255, 255), 0x00FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-            c.drawRoundRect(rect, r, r, paint);
-            paint.setShader(null);
-        }
+        paint.setShader(new LinearGradient(x0, y0, x1, y1,
+                new int[]{Color.argb((int) (15 + 36 * power), 255, 255, 255), 0x00FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, r, r, paint);
+        paint.setShader(new LinearGradient(0, y0, 0, y0 + (y1 - y0) * 0.12f, 0x59000000, 0x00000000, Shader.TileMode.CLAMP));
+        c.drawRoundRect(rect, r, r, paint); // inner shadow at the top
+        paint.setShader(null);
     }
 
-    private void drawDpad(Canvas c, float cx, float cy, float s, int color) {
-        float t = s * 0.36f;
+    private void drawDpad(Canvas c, float cx, float cy, float s, int color, int recess) {
+        paint.setColor(recess);
+        c.drawCircle(cx, cy, s * 0.72f, paint);
+        float t = s * 0.34f, r = t * 0.18f;
         paint.setColor(color);
-        c.drawRect(cx - t / 2f, cy - s / 2f, cx + t / 2f, cy + s / 2f, paint);
-        c.drawRect(cx - s / 2f, cy - t / 2f, cx + s / 2f, cy + t / 2f, paint);
-        paint.setColor(0x14FFFFFF);
-        c.drawCircle(cx, cy, t * 0.28f, paint);
+        rect.set(cx - t / 2f, cy - s / 2f, cx + t / 2f, cy + s / 2f);
+        c.drawRoundRect(rect, r, r, paint);
+        rect.set(cx - s / 2f, cy - t / 2f, cx + s / 2f, cy + t / 2f);
+        c.drawRoundRect(rect, r, r, paint);
+        paint.setColor(0x1AFFFFFF);
+        c.drawRect(cx - t / 2f + 1, cy - s / 2f + 1, cx + t / 2f - 1, cy - s / 2f + s * 0.18f, paint);
+        paint.setColor(0x40000000);
+        c.drawCircle(cx, cy, t * 0.26f, paint);
     }
 
-    private void drawFaceButton(Canvas c, float x, float y, float r) {
-        paint.setColor(blend(style.consoleTop, 0xFF000000, 0.25f));
-        c.drawCircle(x, y, r * 1.2f, paint);
-        paint.setColor(style.consoleAccent);
+    /** A round face button with a soft highlight, sitting in a recess. */
+    private void drawFaceButton(Canvas c, float x, float y, float r, int recess) {
+        paint.setColor(recess);
+        c.drawCircle(x, y, r * 1.18f, paint);
+        paint.setShader(new RadialGradient(x - r * 0.35f, y - r * 0.4f, r * 1.1f,
+                blend(style.consoleAccent, 0xFFFFFFFF, 0.30f), style.consoleAccent, Shader.TileMode.CLAMP));
         c.drawCircle(x, y, r, paint);
-        paint.setColor(0x40FFFFFF);
-        c.drawCircle(x - r * 0.3f, y - r * 0.35f, r * 0.35f, paint);
+        paint.setShader(null);
     }
 
     /** A console key: PILL slider, RECT key, or ROUND button (h = radius for round). */

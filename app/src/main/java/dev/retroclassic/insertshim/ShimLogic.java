@@ -298,6 +298,10 @@ public final class ShimLogic {
 
         public boolean handheld() { return layout == PORTRAIT || layout == LANDSCAPE; }
 
+        public static final int GB = 1, GBC = 2, GBA = 3, GG = 4, NDS = 5;
+        public int model = 0; // which handheld body to draw
+
+        Style model(int m) { this.model = m; return this; }
         Style layout(int l) { this.layout = l; return this; }
         Style screen(int bezel, int off, int on) { this.bezel = bezel; this.screenOff = off; this.screenOn = on; return this; }
         Style buttons(int shape) { this.buttonShape = shape; return this; }
@@ -325,7 +329,7 @@ public final class ShimLogic {
         if (platform == null) platform = "";
         final int RED = 0xFFFF3B30, GREEN = 0xFF3BD16F, ORANGE = 0xFFFF8A1E;
         switch (platform) {
-            // 8-bit front-loader: tall grey cart with grooves; light console, dark front band with the light and keys.
+            // 8-bit, top-loading model: tall grey cart with grooves; light console, dark front band with the light and keys.
             case "nes": return cart(0xFF8C8C90, 0xFF5C5C62, 120, 136, 0.03f, 0.12f, 0.14f, 0.88f, 0.66f, 6, false)
                     .console(0xFFCBCAC6, 0xFFB4B3AE, 0xFF2C2C30, 2).band(0xFF2E2E33).buttons(Style.RECT)
                     .details(false, true).layout(Style.FRONT).led(RED);
@@ -351,27 +355,27 @@ public final class ShimLogic {
             // Original handheld (upright): notched grey cart; off-white body, olive screen that lights green.
             case "gb": return cart(0xFF8E8E94, 0xFF65656C, 74, 82, 0.05f, 0.12f, 0.20f, 0.88f, 0.70f, 3, false)
                     .notched().details(false, true)
-                    .console(0xFFD2CFC6, 0xFFC2BEB3, 0xFF9C2456, 2).layout(Style.PORTRAIT)
+                    .console(0xFFD2CFC6, 0xFFC2BEB3, 0xFF9C2456, 2).layout(Style.PORTRAIT).model(Style.GB)
                     .screen(0xFF545868, 0xFF3E4A22, 0xFF9BBC0F).led(RED);
             // Colour handheld (upright): dark notched cart; purple body.
             case "gbc": return cart(0xFF34343C, 0xFF1F1F25, 74, 82, 0.05f, 0.12f, 0.20f, 0.88f, 0.70f, 3, false)
                     .notched().details(false, true)
-                    .console(0xFF7A5CC0, 0xFF6A4DAE, 0xFF2A2A33, 2).layout(Style.PORTRAIT)
+                    .console(0xFF7A5CC0, 0xFF6A4DAE, 0xFF2A2A33, 2).layout(Style.PORTRAIT).model(Style.GBC)
                     .screen(0xFF1E1E24, 0xFF23262A, 0xFFD8ECF2).led(RED);
             // Widescreen handheld: small landscape cart; indigo body.
             case "gba": return cart(0xFF7C7C84, 0xFF55555D, 88, 58, 0.08f, 0.10f, 0.10f, 0.90f, 0.62f, 0, false)
                     .details(false, true)
-                    .console(0xFF4F4DA6, 0xFF44429A, 0xFF8E8EA6, 2).layout(Style.LANDSCAPE)
+                    .console(0xFF5A57B8, 0xFF46449E, 0xFFA9A4D8, 2).layout(Style.LANDSCAPE).model(Style.GBA)
                     .screen(0xFF1E1E26, 0xFF22252B, 0xFFDCE6F0).led(GREEN);
             // Colour handheld, black and wide: blue buttons.
             case "gg": return cart(0xFF1D1D20, 0xFF3A3A41, 82, 66, 0.06f, 0.10f, 0.12f, 0.90f, 0.68f, 0, false)
                     .details(false, true)
-                    .console(0xFF2A2A30, 0xFF222228, 0xFF2F5BC8, 2).layout(Style.LANDSCAPE)
+                    .console(0xFF2A2A30, 0xFF222228, 0xFF2F5BC8, 2).layout(Style.LANDSCAPE).model(Style.GG)
                     .screen(0xFF101013, 0xFF1C2024, 0xFFDDE8EE).led(GREEN);
-            // Dual-screen era handheld: tiny dark card; silver body.
+            // Dual-screen era handheld, shown closed: the card goes into the back edge between the hinges.
             case "nds": return cart(0xFF3B3B42, 0xFF26262B, 62, 54, 0.08f, 0.10f, 0.10f, 0.90f, 0.70f, 0, false)
                     .details(false, true)
-                    .console(0xFFC4C7CD, 0xFFB6B9C0, 0xFF4A4A52, 2).layout(Style.LANDSCAPE)
+                    .console(0xFFC4C7CD, 0xFFB6B9C0, 0xFF5A5D66, 2).layout(Style.LANDSCAPE).model(Style.NDS)
                     .screen(0xFF2A2C33, 0xFF22252B, 0xFFE6EEF6).led(GREEN);
             // Fantasy console: chunky red pixel cart; navy body, pink keys.
             case "pico8": return new Style(Media.CART, 0xFFC8283A, 0xFF7E1426, 0xFF1D2B53,
