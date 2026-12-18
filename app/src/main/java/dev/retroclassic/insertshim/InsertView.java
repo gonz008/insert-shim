@@ -44,6 +44,8 @@ final class InsertView extends View {
     private Bitmap art;
     private Bitmap logo;
     private Bitmap screenLogo; // shown on a handheld's screen once the cart is in
+    private Bitmap greenLogo;  // the same logo in the original Game Boy's four greens (made once)
+    private Bitmap greenFrom;
     private final Listener listener;
 
     private long start = -1;
@@ -2459,6 +2461,7 @@ final class InsertView extends View {
     private void drawScreenLogo(Canvas c, float x0, float y0, float x1, float y1, float power) {
         Bitmap b = screenLogo;
         if (b == null || power <= 0.2f) return;
+        if (style.model == ShimLogic.Style.GB) b = greenLogo(b);   // the original can only show four greens
         float a = clamp01((power - 0.2f) / 0.8f);
         float scale = Math.min((x1 - x0) * 0.80f / b.getWidth(), (y1 - y0) * 0.66f / b.getHeight());
         float lw = b.getWidth() * scale, lh = b.getHeight() * scale, cxl = (x0 + x1) / 2f, cyl = (y0 + y1) / 2f;
@@ -2473,6 +2476,33 @@ final class InsertView extends View {
         c.drawBitmap(b, src, logoDst, bitmapPaint);
         bitmapPaint.setAlpha(255);
         c.restore();
+    }
+
+    /**
+     * The logo in the original Game Boy's four shades of green. Like its games, the bright parts of the logo
+     * (usually the lettering) come out darkest on the light screen, and dark outlines turn into a light edge;
+     * transparency is kept. Made once per logo.
+     */
+    private Bitmap greenLogo(Bitmap b) {
+        if (greenFrom == b && greenLogo != null) return greenLogo;
+        int w = b.getWidth(), h = b.getHeight();
+        if (w <= 0 || h <= 0) return b;
+        try {
+            int[] px = new int[w * h];
+            b.getPixels(px, 0, w, 0, 0, w, h);
+            int[] shades = {0x1F2A12, 0x3E4A26, 0x66733C, 0xB4C07A};
+            for (int i = 0; i < px.length; i++) {
+                int p = px[i], a = p >>> 24;
+                if (a == 0) continue;
+                int lum = (((p >> 16) & 0xFF) * 299 + ((p >> 8) & 0xFF) * 587 + (p & 0xFF) * 114) / 1000;
+                px[i] = (a << 24) | shades[Math.min(3, (255 - lum) / 64)];
+            }
+            greenLogo = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            greenLogo = b;
+        }
+        greenFrom = b;
+        return greenLogo;
     }
 
     /** Logo fitted inside the label, with a soft dark backing so it reads on any art. */
