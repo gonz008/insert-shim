@@ -574,8 +574,9 @@ final class InsertView extends View {
     // The GBA is drawn from the front (screen, controls; the cart flips and goes in behind the top edge).
     // The earlier back view (archived) is still here: set this to true to bring it back.
     private static final boolean GBA_SHOW_BACK = false;
-    // the front view's top edge sits higher than the back view's, so the controls under the D-pad show
-    private static final float GBA_TOP_FRONT = 0.53f;
+    // the front view's top edge: low enough that the bottom of the screen (where the real one has its logo)
+    // is off the screen; about 92 of the body's 143 units show
+    private static final float GBA_TOP_FRONT = 0.611f;
     // the real cart is 57.5 x 35 mm and an Advance cart sits almost flush: only its top handle (the grip
     // above the label) stays out, about 11 of its 61 units
     private static final float GBA_STICK_OUT = 11f;
@@ -905,7 +906,7 @@ final class InsertView extends View {
         drawDpad(c, x0 + 31f * u, y0 + 50f * u, 35f * u, 0xFF2A2933, 0x14000000);
         // two small stacked buttons under it
         for (int i = 0; i < 2; i++) {
-            float bx = x0 + 40f * u, by = y0 + (82f + i * 11f) * u;
+            float bx = x0 + 40f * u, by = y0 + (76f + i * 10f) * u;
             paint.setColor(blend(ctop, 0xFF000000, 0.22f));
             c.drawCircle(bx, by, 4.4f * u, paint);
             sh(new RadialGradient(bx - 0.9f * u, by - 1.1f * u, 4.2f * u, 0xFF8A8996, 0xFF3A3946, Shader.TileMode.CLAMP));
@@ -920,7 +921,7 @@ final class InsertView extends View {
         paint.setColor(0x8C000000);
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 4; col++) {
-                float hx = x0 + (204f + col * 4.6f + (1 - row) * 2.3f) * u, hy = y0 + (83f + row * 4.6f) * u;
+                float hx = x0 + (204f + col * 4.6f + (1 - row) * 2.3f) * u, hy = y0 + (77f + row * 4.6f) * u;
                 c.drawCircle(hx, hy, 1.25f * u, paint);
             }
         }
