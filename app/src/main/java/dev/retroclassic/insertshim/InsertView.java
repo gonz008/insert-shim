@@ -22,8 +22,8 @@ import android.view.View;
 
 /**
  * The insert animation, drawn in code:
- * drop in (0-380 ms) -> hold so the label reads (380-900) -> slide into the slot (900-1250, clunk)
- * -> power light on -> fade to black (1450-1750) -> hand off.
+ * drop in (0-380 ms) -> hold so the label reads (380-900) -> go in (top slot, handheld flip, disc lid or
+ * front door; clunk) -> power light on -> fade to black -> hand off.
  */
 final class InsertView extends View {
 
@@ -33,8 +33,8 @@ final class InsertView extends View {
         void onFinished();
     }
 
-    /** How the media goes in: straight down a top slot, flipped into a handheld, or laid into a disc lid. */
-    private static final int TOP = 0, FLIP = 1, LID = 3, BACK = 4, GFRONT = 5;
+    /** How the media goes in: straight down a top slot, flipped into a handheld, laid into a disc lid, or slid through a front door. */
+    private static final int TOP = 0, FLIP = 1, LID = 3, BACK = 4, GFRONT = 5, DOOR = 6;
     private final int kind;
     // Timeline (ms): drop in, hold so the label reads, [flip], insert (clunk), fade.
     private final long tLand = 380, tHold, tFlipEnd, tInsert, tFade, tEnd;
@@ -78,13 +78,16 @@ final class InsertView extends View {
         this.logo = logo;
         this.listener = listener;
         if (style.model == ShimLogic.Style.GBA) kind = GBA_SHOW_BACK ? BACK : GFRONT;
+        else if (style.model == ShimLogic.Style.NDS) kind = TOP;  // label up into Slot 1, behind the lower half: no flip
         else if (style.handheld()) kind = FLIP;
         else if (style.layout == ShimLogic.Style.DISC_LID) kind = LID;
+        else if (style.model == ShimLogic.Style.NES) kind = DOOR; // front-loader
         else kind = TOP;
         boolean flips = kind == FLIP || kind == GFRONT;
         tHold = flips ? 1000 : 900;
-        tFlipEnd = flips ? tHold + 280 : tHold;
-        long dur = kind == FLIP ? 330 : kind == LID ? 520 : (kind == BACK || kind == GFRONT) ? 380 : 350;
+        // a handheld cart flips before it goes in; the front-loader's cart tips onto its back
+        tFlipEnd = flips ? tHold + 280 : kind == DOOR ? tHold + 300 : tHold;
+        long dur = kind == FLIP ? 330 : kind == LID ? 780 : kind == DOOR ? 640 : (kind == BACK || kind == GFRONT) ? 380 : 350;
         tInsert = tFlipEnd + dur;
         tFade = tInsert + 200;
         tEnd = tInsert + 500;
@@ -171,6 +174,10 @@ final class InsertView extends View {
         } else {
             consoleGeom(w, h);  // each console in its own shape; the slot (or lid) is in its top surface
             slotY = cSlot;
+            // carts at their real share of the console: the AES cart is the biggest of all; the N64's is about 45%
+            if (style.model == ShimLogic.Style.NEOGEO) mw = 0.62f * cW;
+            else if (style.model == ShimLogic.Style.N64) mw = 0.45f * cW;
+            mh = mw * style.height / style.width;
         }
         float cx = w / 2f;
 
@@ -178,6 +185,7 @@ final class InsertView extends View {
         if (kind == LID) restTop = Math.max(h * 0.03f, slotY - mh * 0.95f); // held above the lid
         if (kind == BACK) restTop = slotY - GBA_SLOT_IN * gbaUnit(w, h) + 3f * gbaUnit(w, h) - mh; // lined up in the slot
         if (kind == GFRONT) restTop = slotY - GBA_BAND * gbaUnit(w, h) + 3f * gbaUnit(w, h) - mh;  // at the slot, behind the top edge
+        if (kind == DOOR) restTop = cy(92) - mh;                  // upright, just above the front edge
         float top;
         if (t < tLand) {
             top = lerp(-mh - 20, restTop, easeOutBack(clamp01(t / (float) tLand)));
@@ -279,14 +287,16 @@ final class InsertView extends View {
                 flipX = (float) Math.cos(Math.PI * smooth(pf));
                 back = flipX < 0;
             }
-            // how much of the cart is left showing: Game Boy carts stand well out; a DS card goes right in
-            float out = style.model == ShimLogic.Style.NDS ? -0.05f
-                    : (style.model == ShimLogic.Style.GB || style.model == ShimLogic.Style.GBC) ? 0.35f : 0.14f;
-            float inTop = slotY - mh * out;
+            // how much of the cart is left showing: Game Boy carts stand well out, N64 and AES carts about half
+            boolean ds = style.model == ShimLogic.Style.NDS;
+            float out = (style.model == ShimLogic.Style.GB || style.model == ShimLogic.Style.GBC) ? 0.35f
+                    : (style.model == ShimLogic.Style.N64 || style.model == ShimLogic.Style.NEOGEO) ? 0.50f : 0.14f;
+            // the DS card slides down behind the lid and the hinge into Slot 1, ending behind the lower half
+            float inTop = ds ? hT + 82f * hs : slotY - mh * out;
             float tp = t >= tFlipEnd ? lerp(top, inTop, pIns * pIns * pIns) : top;
             if (!handheld) drawConsole(canvas, w, h, slotY, mw, ledOn); // the console first: the cart stands in front of its back
             canvas.save();
-            canvas.clipRect(0, 0, w, slotY);              // disappears into the slot
+            if (!ds) canvas.clipRect(0, 0, w, slotY);     // disappears into the slot (the DS just hides the card)
             canvas.save();
             canvas.translate(cx, 0);
             float sx = Math.max(Math.abs(flipX), 0.02f);
@@ -303,21 +313,79 @@ final class InsertView extends View {
             }
             canvas.restore();
             if (handheld) drawHandheld(canvas, w, h, slotY, mw, power, ledOn);
-        } else {
-            // Top-loading disc: lowered flat into the round well, then the lid shuts over it.
+        } else if (kind == LID) {
+            // Top-loading disc: the lid swings up and back on its rear hinge, the disc is lowered flat, label up,
+            // straight down onto the spindle, then the lid shuts.
             drawConsole(canvas, w, h, slotY, mw, ledOn);
-            float radius = mh / 2f;
-            float e = smooth(pIns);
-            float ccx = lerp(cx, lidX, e), ccy = lerp(top + radius, lidY, e);
-            float sx = lerp(1f, lidRX * 0.86f / radius, e);
-            float sy = lerp(1f, lidRY * 0.86f / radius, e);
-            float dt = Math.max(0, t - tHold);
+            float open;                                    // 0 shut .. 1 fully up
+            if (t < tLand + 40) open = 0;
+            else if (t < tHold) open = smooth(clamp01((t - tLand - 40) / (float) (tHold - tLand - 80)));
+            else if (pIns < 0.58f) open = 1;
+            else { float q = (pIns - 0.58f) / 0.42f; open = 1 - q * q; }
+            if (t >= tInsert) open = 0;
+            // up and back, a little short of upright (so it stays on screen)
+            float th = open * (float) Math.toRadians(style.model == ShimLogic.Style.DREAMCAST ? 64 : 70);
+            float radius = mh / 2f, dry = radius * lidRY / lidRX;
+            float hoverY = Math.max(lidY - h * 0.27f, dry + h * 0.05f), seatY = lidY - 1.5f * cs;
+            float dcy;
+            if (t < tLand) dcy = lerp(-dry - 20, hoverY, easeOutBack(clamp01(t / (float) tLand)));
+            else if (t < tHold) dcy = hoverY + (float) Math.sin((t - tLand) / 140.0) * mh * 0.008f;
+            else dcy = lerp(hoverY, seatY, smooth(clamp01(pIns / 0.55f)));
+            boolean lidOverDisc = t >= tHold && pIns >= 0.56f;  // shutting over it
+            if (th > 0.001f || lidOverDisc) discWell(canvas);
+            if (!lidOverDisc) drawLidAt(canvas, th);
+            // the disc's shadow, firming up as it comes down
+            float near = clamp01(1 - (seatY - dcy) / Math.max(1f, seatY - hoverY));
+            ovalTmp.set(lidX - radius * (1.08f - 0.10f * near), lidY - dry * (1.08f - 0.10f * near) + 1.5f * cs,
+                    lidX + radius * (1.08f - 0.10f * near), lidY + dry * (1.08f - 0.10f * near) + 1.5f * cs);
+            paint.setColor(((int) (40 + 80 * near)) << 24);
+            canvas.drawOval(ovalTmp, paint);
             canvas.save();
-            canvas.translate(ccx, ccy);
-            canvas.scale(sx, sy);
-            drawDisc(canvas, 0, 0, radius, 0.0012f * dt * dt);
+            canvas.translate(lidX, dcy);
+            canvas.scale(1f, dry / radius);               // lying flat: the same shape as the lid's opening
+            drawDisc(canvas, 0, 0, radius, 0);
             canvas.restore();
-            if (t >= tInsert || pIns > 0.75f) drawLid(canvas, t >= tInsert ? 1f : clamp01((pIns - 0.75f) / 0.25f));
+            if (lidOverDisc) drawLidAt(canvas, th);
+        } else {
+            // Front-loader: the door swings up into the console, the cart tips onto its back (label up) and
+            // slides in away from us, a little smaller as it goes, then the door shuts and hides it.
+            float s = cs, dl = cL + 0.05f * cW, dr = dl + 0.70f * cW, dt = cy(79), db = cy(44), dcx = (dl + dr) / 2f;
+            float door;                                    // 0 shut .. 1 open
+            if (t < tLand + 100) door = 0;
+            else if (t < tHold) door = smooth(clamp01((t - tLand - 100) / (float) (tHold - tLand - 140)));
+            else if (pIns < 0.64f) door = 1;
+            else { float q = (pIns - 0.64f) / 0.36f; door = 1 - q * q; }
+            if (t >= tInsert) door = 0;
+            nesDoor = door;
+            drawConsole(canvas, w, h, slotY, mw, ledOn);
+            final float hl = 64f, thick = 17f;            // lying label up at this height (mm); 17 mm thick
+            float zStart = mh / s + 8f, zEnd = -14f;       // its near edge, from just in front of the door to inside
+            float alpha = 0, edgeY, sc = 1f;
+            boolean sliding = false;
+            if (t < tHold) {
+                edgeY = top + mh;
+            } else if (t < tFlipEnd) {
+                float pt = smooth(clamp01((t - tHold) / (float) (tFlipEnd - tHold)));
+                alpha = pt * (float) (Math.PI / 2);
+                edgeY = lerp(restTop + mh, cy(hl) + zStart * TILT * s, pt);
+            } else {
+                alpha = (float) (Math.PI / 2);
+                float ps = clamp01(pIns / 0.60f);
+                float z = lerp(zStart, zEnd, ps * ps * (3 - 2 * ps));
+                sc = 1f - 0.14f * (zStart - z) / (zStart - zEnd);
+                edgeY = cy(hl) + z * TILT * s;
+                sliding = true;
+            }
+            canvas.save();
+            if (sliding) { // once past the face it only shows through the open door
+                pPart.reset();
+                pPart.addRect(dl, dt, dr, db, Path.Direction.CW);
+                pPart.addRect(0, cy(hl), w, h, Path.Direction.CW);
+                canvas.clipPath(pPart);
+            }
+            drawLaidCart(canvas, dcx, edgeY, alpha, sc, mw, mh, thick * s);
+            canvas.restore();
+            drawNesDoor(canvas, dl, dt, dr, db, door, t >= tFlipEnd);
         }
         canvas.restore();
 
@@ -367,6 +435,7 @@ final class InsertView extends View {
     // Era-inspired shapes, ports and controls, with no logos or lettering.
     private static final float TILT = 0.30f;
     private float cs, cL, cR, cW, cBot, cSlot, lidX, lidY, lidRX, lidRY, pxu;
+    private float nesDoor; // the NES door: 0 shut .. 1 open (set by the DOOR insert)
     private final Path pBody = new Path(), pPart = new Path(), pPort = new Path();
 
     /** Where the console sits, and so where its slot (or disc lid) is; worked out before the frame is drawn. */
@@ -379,7 +448,7 @@ final class InsertView extends View {
             case ShimLogic.Style.N64:       W = 260; tall = 118;    slot = 87;   frac = 0.86f; break;
             case ShimLogic.Style.GENESIS:   W = 280; tall = 139f;   slot = 106;  frac = 0.84f; break;
             case ShimLogic.Style.SMS:       W = 365; tall = 116.5f; slot = 103;  frac = 0.92f; break;
-            case ShimLogic.Style.NEOGEO:    W = 325; tall = 131.5f; slot = 101;  frac = 0.92f; break;
+            case ShimLogic.Style.NEOGEO:    W = 325; tall = 60 + 237 * TILT; slot = 60 + 0.55f * 237 * TILT; frac = 0.92f; break;
             case ShimLogic.Style.PICO8:     W = 200; tall = 112;    slot = 92;   frac = 0.70f; break;
             case ShimLogic.Style.PSX:       W = 260; tall = 60 + 185 * TILT; slot = 0; frac = 0.86f; break;
             case ShimLogic.Style.DREAMCAST: W = 190; tall = 78 + 196 * TILT; slot = 0; frac = 0.66f; break;
@@ -765,44 +834,134 @@ final class InsertView extends View {
         }
     }
 
-    /** The open disc well under the lid (the lid itself is drawn over it once the disc is in). */
+    /** The inside of the drive, seen once the lid is up: dark, with the laser track and the spindle. */
     private void discWell(Canvas c) {
         ovalTmp.set(lidX - lidRX, lidY - lidRY, lidX + lidRX, lidY + lidRY);
-        sh(new LinearGradient(0, lidY - lidRY, 0, lidY + lidRY, 0xFF09090B, 0xFF2C2C33, Shader.TileMode.CLAMP));
+        sh(new LinearGradient(0, lidY - lidRY, 0, lidY + lidRY, 0xFF0B0B0D, 0xFF34343B, Shader.TileMode.CLAMP));
         c.drawOval(ovalTmp, paint);
         paint.setShader(null);
         stroke.setColor(0x4DFFFFFF);
         stroke.setStrokeWidth(Math.max(1f, 0.6f * cs));
         c.drawOval(ovalTmp, stroke);
-        ovalTmp.set(lidX - lidRX * 0.11f, lidY - lidRY * 0.11f, lidX + lidRX * 0.11f, lidY + lidRY * 0.11f);
-        paint.setColor(0xFF5A5A62);
+        // the laser's track and lens, beside the spindle
+        float tl = lidX + lidRX * 0.20f, tr = lidX + lidRX * 0.74f, tr2 = lidRY * 0.13f;
+        rect.set(tl, lidY - tr2, tr, lidY + tr2);
+        paint.setColor(0xFF050506);
+        c.drawRoundRect(rect, tr2, tr2, paint);
+        float lx = lidX + lidRX * 0.46f, lr = 3.2f * cs;
+        ovalTmp.set(lx - lr, lidY - lr * TILT * 1.6f, lx + lr, lidY + lr * TILT * 1.6f);
+        sh(new RadialGradient(lx - lr * 0.3f, lidY - lr * 0.2f, lr, 0xFF7E8CC8, 0xFF1E2440, Shader.TileMode.CLAMP));
+        c.drawOval(ovalTmp, paint);
+        paint.setShader(null);
+        // the spindle: a short raised hub
+        float hr = lidRX * 0.12f, hry = hr * TILT, up = 2.2f * cs;
+        paint.setColor(0xFF4A4A52);
+        ovalTmp.set(lidX - hr, lidY - hry, lidX + hr, lidY + hry);
+        c.drawOval(ovalTmp, paint);
+        c.drawRect(lidX - hr, lidY - up, lidX + hr, lidY, paint);
+        ovalTmp.set(lidX - hr, lidY - up - hry, lidX + hr, lidY - up + hry);
+        sh(new LinearGradient(0, lidY - up - hry, 0, lidY - up + hry, 0xFF9A9AA2, 0xFF6E6E76, Shader.TileMode.CLAMP));
+        c.drawOval(ovalTmp, paint);
+        paint.setShader(null);
+        paint.setColor(0xFF2A2A30);
+        ovalTmp.set(lidX - hr * 0.30f, lidY - up - hry * 0.30f, lidX + hr * 0.30f, lidY - up + hry * 0.30f);
         c.drawOval(ovalTmp, paint);
     }
 
-    /** The disc lid shut over the well; `a` fades it in as it closes. */
-    private void drawLid(Canvas c, float a) {
+    /**
+     * The disc lid, hinged along its rear edge and swung up and back by `th` radians (0 = shut, in the
+     * console's own colour). Past about 17 degrees we see its underside: darker, with the disc clamp.
+     */
+    private void drawLidAt(Canvas c, float th) {
         boolean dc = style.model == ShimLogic.Style.DREAMCAST;
-        int al = (int) (255 * clamp01(a));
-        // the PlayStation's lid stands proud of the top; the Dreamcast's sits almost flush
-        float wall = (dc ? 1.2f : 4.5f) * cs, y = lidY - wall;
-        int side = dc ? 0xFFB7BAC2 : 0xFF97979C, top0 = dc ? 0xFFF1F2F5 : 0xFFD4D4D7, top1 = dc ? 0xFFDCDEE3 : 0xFFBDBDC1;
-        paint.setColor((al << 24) | (side & 0xFFFFFF));
-        ovalTmp.set(lidX - lidRX, lidY - lidRY, lidX + lidRX, lidY + lidRY);
+        float cosE = (float) Math.sqrt(1 - TILT * TILT), ct = (float) Math.cos(th), st = (float) Math.sin(th);
+        float R = lidRX, tk = (dc ? 1.6f : 4.5f) * cs, hinge = lidY - lidRY;
+        float f = TILT * ct - cosE * st;                  // how its front-to-back axis shows on screen
+        float by = hinge + R * f;                          // underside centre
+        float ty = by - tk * (ct * cosE + st * TILT);      // top face centre
+        float ry = Math.max(0.5f, Math.abs(R * f));
+        boolean topShows = f > 0;
+        float hy = topShows ? by : ty, vy = topShows ? ty : by;
+        paint.setColor(dc ? 0xFFB4B7BF : 0xFF94949A);       // the rim: the hidden face joined to the visible one
+        ovalTmp.set(lidX - R, hy - ry, lidX + R, hy + ry);
         c.drawOval(ovalTmp, paint);
-        c.drawRect(lidX - lidRX, y, lidX + lidRX, lidY, paint);
-        ovalTmp.set(lidX - lidRX, y - lidRY, lidX + lidRX, y + lidRY);
-        sh(new LinearGradient(0, y - lidRY, 0, y + lidRY, top0, top1, Shader.TileMode.CLAMP));
-        paint.setAlpha(al);
-        c.drawOval(ovalTmp, paint);
-        paint.setShader(null);
-        stroke.setStrokeWidth(Math.max(1f, 0.6f * cs));
-        stroke.setColor(((int) (al * 0.30f) << 24));
+        c.drawRect(lidX - R, Math.min(hy, vy), lidX + R, Math.max(hy, vy), paint);
+        ovalTmp.set(lidX - R, vy - ry, lidX + R, vy + ry);
         float k = dc ? 0.90f : 0.80f;
-        ovalTmp.set(lidX - lidRX * k, y - lidRY * k, lidX + lidRX * k, y + lidRY * k);
-        c.drawOval(ovalTmp, stroke);
-        stroke.setColor(((int) (al * 0.45f) << 24) | 0xFFFFFF);
-        ovalTmp.set(lidX - lidRX * k, y - lidRY * k + stroke.getStrokeWidth(), lidX + lidRX * k, y + lidRY * k + stroke.getStrokeWidth());
-        c.drawArc(ovalTmp, 20, 140, false, stroke);
+        stroke.setStrokeWidth(Math.max(1f, 0.6f * cs));
+        if (topShows) {
+            sh(new LinearGradient(0, vy - ry, 0, vy + ry, dc ? 0xFFF1F2F5 : 0xFFD4D4D7, dc ? 0xFFDCDEE3 : 0xFFBDBDC1, Shader.TileMode.CLAMP));
+            c.drawOval(ovalTmp, paint);
+            paint.setShader(null);
+            stroke.setColor(0x47000000);                   // a ring moulded into the top
+            ovalTmp.set(lidX - R * k, vy - ry * k, lidX + R * k, vy + ry * k);
+            c.drawOval(ovalTmp, stroke);
+            stroke.setColor(0x73FFFFFF);
+            ovalTmp.set(lidX - R * k, vy - ry * k + stroke.getStrokeWidth(), lidX + R * k, vy + ry * k + stroke.getStrokeWidth());
+            c.drawArc(ovalTmp, 20, 140, false, stroke);
+        } else {
+            sh(new LinearGradient(0, vy - ry, 0, vy + ry, dc ? 0xFF9A9DA5 : 0xFF6E6E75, dc ? 0xFF7C7F87 : 0xFF54545B, Shader.TileMode.CLAMP));
+            c.drawOval(ovalTmp, paint);
+            paint.setShader(null);
+            stroke.setColor(0x33000000);
+            ovalTmp.set(lidX - R * 0.62f, vy - ry * 0.62f, lidX + R * 0.62f, vy + ry * 0.62f);
+            c.drawOval(ovalTmp, stroke);
+            float cr = R * 0.17f, cry = ry * 0.17f;        // the clamp that holds the disc down
+            paint.setColor(dc ? 0xFFC4C7CE : 0xFF8E8E95);
+            ovalTmp.set(lidX - cr, vy - cry, lidX + cr, vy + cry);
+            c.drawOval(ovalTmp, paint);
+            paint.setColor(0x33000000);
+            ovalTmp.set(lidX - cr * 0.4f, vy - cry * 0.4f, lidX + cr * 0.4f, vy + cry * 0.4f);
+            c.drawOval(ovalTmp, paint);
+        }
+    }
+
+    /**
+     * A cart tipped back by `alpha` (0 upright with its label to us, pi/2 lying label up), its near edge at
+     * `edgeY`, scaled by `sc` as it moves away. Its end shows under that edge once it leans back.
+     */
+    private void drawLaidCart(Canvas c, float x, float edgeY, float alpha, float sc, float mw, float mh, float thick) {
+        float cw = mw * sc, ch = mh * sc, ca = (float) Math.cos(alpha), sa = (float) Math.sin(alpha);
+        float faceH = ch * (ca + TILT * sa), endH = thick * sc * (sa - TILT * ca);
+        c.save();
+        c.translate(x, edgeY);
+        c.scale(1f, faceH / ch);
+        cartRect.set(-cw / 2f, -ch, cw / 2f, 0);
+        drawCart(c, cartRect, false);
+        c.restore();
+        if (endH > 0.5f) {
+            float rr = Math.min(endH * 0.3f, cw * 0.025f);
+            rect.set(x - cw / 2f, edgeY - 1f, x + cw / 2f, edgeY + endH);
+            sh(new LinearGradient(0, edgeY, 0, edgeY + endH, blend(style.body, 0xFF000000, 0.22f), blend(style.body, 0xFF000000, 0.48f), Shader.TileMode.CLAMP));
+            c.drawRoundRect(rect, rr, rr, paint);
+            paint.setShader(null);
+            paint.setColor(0x47FFFFFF);
+            c.drawRect(x - cw / 2f + rr, edgeY, x + cw / 2f - rr, edgeY + Math.max(1f, endH * 0.07f), paint);
+            paint.setColor(0x26000000);                      // grip ridges along the end
+            for (int i = 1; i <= 3; i++) {
+                float yy = edgeY + endH * (0.25f + i * 0.17f);
+                c.drawRect(x - cw * 0.32f, yy, x + cw * 0.32f, yy + Math.max(1f, endH * 0.05f), paint);
+            }
+        }
+    }
+
+    /**
+     * The NES door swinging up and in on its top edge: `open` 0 shut .. 1 flat inside. Drawn over the cart
+     * once the cart is going in (`cartIn`), so the shut door hides it.
+     */
+    private void drawNesDoor(Canvas c, float dl, float dt, float dr, float db, float open, boolean cartIn) {
+        if (open <= 0f && !cartIn) return;
+        float phi = open * (float) (Math.PI / 2), k = (float) Math.cos(phi) - TILT * (float) Math.sin(phi);
+        if (k <= 0.01f) return;
+        float pt = dt + 1.6f * cs, pb = pt + (db - pt) * k, dim = 0.45f * (1f - (float) Math.cos(phi));
+        c.save();
+        c.clipRect(dl, dt, dr, db);
+        sh(new LinearGradient(0, pt, 0, pb, blend(0xFFB2B1AC, 0xFF000000, dim), blend(0xFFBEBDB8, 0xFF000000, dim), Shader.TileMode.CLAMP));
+        c.drawRect(dl + 0.7f * cs, pt, dr - 0.7f * cs, pb, paint);
+        paint.setShader(null);
+        paint.setColor(0x80000000);                          // its lower edge, in shadow
+        c.drawRect(dl + 0.7f * cs, pb, dr - 0.7f * cs, pb + Math.max(1f, 0.9f * cs), paint);
+        c.restore();
     }
 
     // ---- the consoles
@@ -822,14 +981,20 @@ final class InsertView extends View {
         c.restore();
         edgeGlow(c, yF, 1.2f * s, 0x8CFFFFFF);
         rim(c, pBody);
-        cartSlot(c, mw, 0x66FFFFFF);
-        // the door: about 70% of the width across the upper front, set in a little
+        // the door: about 70% of the width across the upper front, set in a little (the cart goes in here)
         float dl = L + 0.05f * Wp, dr = dl + 0.70f * Wp, dt = yF + 6f * s, db = yBand - 6f * s;
         rect.set(dl, dt, dr, db);
         paint.setColor(0xFF9C9B96);
         c.drawRoundRect(rect, 1.2f * s, 1.2f * s, paint);
-        sh(new LinearGradient(0, dt, 0, db, 0xFFB2B1AC, 0xFFBEBDB8, Shader.TileMode.CLAMP));
-        c.drawRect(dl + 0.7f * s, dt + 1.6f * s, dr - 0.7f * s, db, paint);
+        if (nesDoor > 0f) { // open: dark inside, the cart tray along the bottom
+            sh(new LinearGradient(0, dt, 0, db, 0xFF060607, 0xFF202024, Shader.TileMode.CLAMP));
+            c.drawRect(dl + 0.7f * s, dt + 0.6f * s, dr - 0.7f * s, db, paint);
+            sh(new LinearGradient(0, cy(52), 0, db, 0xFF1C1C20, 0xFF3A3A40, Shader.TileMode.CLAMP));
+            c.drawRect(dl + 0.7f * s, cy(52), dr - 0.7f * s, db, paint);
+        } else {
+            sh(new LinearGradient(0, dt, 0, db, 0xFFB2B1AC, 0xFFBEBDB8, Shader.TileMode.CLAMP));
+            c.drawRect(dl + 0.7f * s, dt + 1.6f * s, dr - 0.7f * s, db, paint);
+        }
         paint.setShader(null);
         paint.setColor(0x66FFFFFF);
         c.drawRect(dl, db, dr, db + Math.max(1f, 0.7f * s), paint);
@@ -1045,44 +1210,30 @@ final class InsertView extends View {
         hole(c, cxm(55), cy(14.5f), cxm(135), cy(9.5f), s, 0x33FFFFFF);
     }
 
-    /** Black, lowest and widest: a chamfered front edge, a thin gold stripe, big ports and a memory card slot. */
+    /** Black, the lowest and widest: a flat slab with a thin gold stripe, big ports and a memory card slot. */
     private void drawNeoGeo(Canvas c, float mw) {
-        float s = cs, L = cL, R = cR, Wp = cW, x = (L + R) / 2f, yB = cBot, yC = cy(46), yF = cy(64), yT = cy(131.5f);
-        float ci = 0.035f * Wp; // the bevel along the front edge runs in at the corners too
+        float s = cs, L = cL, R = cR, Wp = cW, x = (L + R) / 2f, yB = cBot, yF = cy(60), yT = cy(60 + 237 * TILT);
         floorShadow(c, L, R, yB);
-        topPath(pBody, L + ci, R - ci, yF + 1f, yT, 0.035f * Wp, 4f * s);
-        fillV(c, pBody, yT, yF, 0xFF141417, 0xFF27272C);
+        bodyPath(pBody, L, R, yB, yF, yT, 0.012f * Wp, 2f * s, 1.5f * s, 3f * s);
+        shadeBody(c, yB, yF, yT, 0xFF141417, 0xFF28282D, 0xFF17171A, 0xFF08080A);
+        edgeGlow(c, yF, 1.1f * s, 0x59FFFFFF);
         rim(c, pBody);
         c.save();
         c.clipPath(pBody);
         grooves(c, L, R, yT + 4f * s, 3.4f * s, 5);
         c.restore();
         // the slot sits in a long recess under its two flaps
-        float sw = mw * 1.32f;
+        float sw = mw * 1.16f;
         rect.set(x - sw / 2f, cSlot - 9f * s, x + sw / 2f, cSlot + 4f * s);
         paint.setColor(0xFF0C0C0E);
         c.drawRoundRect(rect, 2f * s, 2f * s, paint);
         paint.setColor(0x2EFFFFFF);
         c.drawRect(rect.left + 2f * s, rect.bottom - Math.max(1f, 0.7f * s), rect.right - 2f * s, rect.bottom, paint);
         cartSlot(c, mw, 0x33FFFFFF);
-        // the chamfer between the top and the front
-        pBody.reset();
-        pBody.moveTo(L, yC + 1f);
-        pBody.lineTo(L + ci, yF);
-        pBody.lineTo(R - ci, yF);
-        pBody.lineTo(R, yC + 1f);
-        pBody.close();
-        fillV(c, pBody, yF, yC, 0xFF38383F, 0xFF222227);
-        rim(c, pBody);
-        rect.set(L, yC, R, yB);
-        pBody.reset();
-        pBody.addRoundRect(rect, new float[]{0, 0, 0, 0, 2f * s, 2f * s, 2f * s, 2f * s}, Path.Direction.CW);
-        fillV(c, pBody, yC, yB, 0xFF151518, 0xFF08080A);
-        rim(c, pBody);
         paint.setColor(0xFFC9A23C);                                    // the thin gold stripe
-        c.drawRect(L + 5f * s, cy(41), R - 5f * s, cy(41) + Math.max(1f, 0.8f * s), paint);
+        c.drawRect(L + 5f * s, cy(50), R - 5f * s, cy(50) + Math.max(1f, 0.8f * s), paint);
         // power and reset at the left, headphones and volume, the two big ports, the memory card slot at the right
-        float fy = cy(21);
+        float fy = cy(24);
         frontSlider(c, cxm(-138), fy, 20, 0xFF3A3A40);
         frontKey(c, cxm(-113), fy, 9, 6, 0xFF3A3A40);
         jack(c, cxm(-92), fy);
@@ -1187,7 +1338,6 @@ final class InsertView extends View {
         c.clipPath(pBody);
         grooves(c, cxm(70), R - 0.05f * Wp, yT + 5f * s, 3f * s, 4);    // a vent at the back right of the top
         c.restore();
-        discWell(c);
         // reset at the front left; power at the front right with its green light; the big open button beside the lid
         topButton(c, cxm(-102), cy(68), 6f, 0xFF9C9CA2);
         topButton(c, cxm(82), cy(68), 6.5f, 0xFF9C9CA2);
@@ -1229,7 +1379,6 @@ final class InsertView extends View {
         paint.setColor(0xFFB9BCC3);
         c.drawPath(pPart, paint);
         drawLed(c, x, ty + tw * 0.15f, h, ledOn);
-        discWell(c);
         topButton(c, cxm(-68), cy(84), 6.5f, 0xFFA2A6AE);   // power
         topButton(c, cxm(68), cy(84), 6.5f, 0xFFA2A6AE);    // open
     }
@@ -1303,7 +1452,7 @@ final class InsertView extends View {
             case ShimLogic.Style.GBC: bw = 75;  bh = 133; cart = 57; hs = Math.min(0.60f * h / 148f, 0.80f * w / 90f); break;
             case ShimLogic.Style.GG:  bw = 210; bh = 113; cart = 68; hs = Math.min(0.92f * w / 210f, 0.58f * h / 113f); break;
             default: // DS, open: the lid (seen at a slant), the hinge, the base
-                bw = 148.7f; bh = 72 + 7 + 84.7f; cart = 35 * 1.6f; hs = Math.min(0.80f * w / 148.7f, 0.66f * h / bh); break;
+                bw = 148.7f; bh = 72 + 7 + 84.7f; cart = 30; hs = Math.min(0.80f * w / 148.7f, 0.66f * h / bh); break; // card: a fifth of the width
         }
         hW = bw * hs;
         hH = bh * hs;
