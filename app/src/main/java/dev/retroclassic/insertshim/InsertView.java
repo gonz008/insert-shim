@@ -965,17 +965,9 @@ final class InsertView extends View {
         paint.setShader(null);
     }
 
-    /** The GBA cart's back (seen when it has flipped, front view): plain shell, a recess, a screw, the handle ledge. */
+    /** The GBA cart's back (seen when it has flipped, front view): flat, with one screw at the bottom middle. */
     private void drawGbaCartBack(Canvas c, RectF r, float w, float h) {
-        gbaLedge(c, r, w, h);
-        rect.set(r.left + w * 0.10f, r.top + h * 0.30f, r.right - w * 0.10f, r.bottom - h * 0.08f);
-        float rr = Math.min(w, h) * 0.04f;
-        paint.setColor(blend(style.body, 0xFF000000, 0.07f));
-        c.drawRoundRect(rect, rr, rr, paint);
-        stroke.setColor(0x40000000);
-        stroke.setStrokeWidth(Math.max(1f, h * 0.012f));
-        c.drawRoundRect(rect, rr, rr, stroke);
-        gbaScrew(c, r.centerX(), r.top + h * 0.62f, w * 0.012f);
+        gbaScrew(c, r.centerX(), r.top + h * 0.80f, w * 0.014f);
     }
 
     /** The GBA cart's top handle: one ledge across it that rises in a gentle arc in the middle (a finger rest). */
