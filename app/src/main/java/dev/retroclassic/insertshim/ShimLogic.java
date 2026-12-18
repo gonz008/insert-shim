@@ -331,12 +331,12 @@ public final class ShimLogic {
         if (platform == null) platform = "";
         final int RED = 0xFFFF3B30, GREEN = 0xFF3BD16F, ORANGE = 0xFFFF8A1E;
         switch (platform) {
-            // 8-bit, top-loading model: tall grey cart with grooves; light console, dark front band with the light and keys.
+            // 8-bit front-loader: tall grey cart with grooves, slid in label up behind the front door; dark front band with the light and keys.
             case "nes": return cart(0xFF8C8C90, 0xFF5C5C62, 120, 136, 0.03f, 0.12f, 0.14f, 0.88f, 0.66f, 6, false)
                     .console(0xFFCBCAC6, 0xFFB4B3AE, 0xFF2C2C30, 2).band(0xFF2E2E33).buttons(Style.RECT)
                     .details(false, true).layout(Style.FRONT).led(RED).model(Style.NES);
-            // 16-bit: two-tone grey, rounded top, side grips; light console, lavender sliders either side.
-            case "snes": return cart(0xFFB9B9C1, 0xFF8A8A94, 140, 104, 0.06f, 0.13f, 0.09f, 0.87f, 0.58f, 0, true)
+            // 16-bit, US shape to match the US console: squared top, grip grooves on the lower sides; purple switches.
+            case "snes": return cart(0xFFB9B9C1, 0xFF8A8A94, 140, 104, 0.02f, 0.13f, 0.09f, 0.87f, 0.58f, 0, false)
                     .console(0xFFD3D3D9, 0xFF9C9CA4, 0xFF7C6CB4, 2).details(true, true).layout(Style.FLANK).led(RED).model(Style.SNES);
             // 64-bit: grey cart, rounded top, grips; charcoal console, grey sliders either side.
             case "n64": return cart(0xFF85858D, 0xFF5B5B63, 132, 104, 0.08f, 0.14f, 0.10f, 0.86f, 0.56f, 0, true)
@@ -350,8 +350,8 @@ public final class ShimLogic {
             case "sms": return cart(0xFF1D1D20, 0xFF3A3A41, 120, 100, 0.05f, 0.10f, 0.12f, 0.90f, 0.68f, 3, false)
                     .details(false, true)
                     .console(0xFF26262B, 0xFF0F0F11, 0xFFC8282E, 2).buttons(Style.RECT).layout(Style.SIDE_RIGHT).model(Style.SMS);
-            // Arcade-at-home: huge black cart with grooves and grips; low, wide black console with a thin gold stripe.
-            case "neogeo": return cart(0xFF141416, 0xFF33333A, 120, 172, 0.03f, 0.08f, 0.06f, 0.92f, 0.56f, 8, false)
+            // Arcade-at-home: the biggest cart of all (real 190.5 x 146 mm), black with grooves and grips; a low, wide, flat black slab with a thin gold stripe.
+            case "neogeo": return cart(0xFF141416, 0xFF33333A, 190.5f, 146, 0.025f, 0.07f, 0.07f, 0.93f, 0.64f, 6, false)
                     .details(true, true)
                     .console(0xFF232327, 0xFF0D0D0F, 0xFFC9A23C, 2).buttons(Style.RECT).layout(Style.SIDE_RIGHT).model(Style.NEOGEO);
             // Original handheld (upright): notched grey cart; off-white body, muted olive screen.
@@ -374,7 +374,7 @@ public final class ShimLogic {
                     .details(false, true)
                     .console(0xFF2A2A30, 0xFF222228, 0xFF2F5BC8, 2).layout(Style.LANDSCAPE).model(Style.GG)
                     .screen(0xFF101013, 0xFF1C2024, 0xFFDDE8EE).led(GREEN);
-            // Dual-screen era handheld, shown open with both screens: the card goes in behind the hinge, out of sight.
+            // Dual-screen era handheld, shown open with both screens: the card slides label up into Slot 1, behind the lower half under the hinge.
             case "nds": return cart(0xFF3B3B42, 0xFF26262B, 62, 54, 0.08f, 0.10f, 0.10f, 0.90f, 0.70f, 0, false)
                     .details(false, true)
                     .console(0xFFC4C7CD, 0xFFB6B9C0, 0xFF5A5D66, 2).layout(Style.LANDSCAPE).model(Style.NDS)
