@@ -43,6 +43,7 @@ final class InsertView extends View {
     private String title;
     private Bitmap art;
     private Bitmap logo;
+    private Bitmap screenLogo; // shown on a handheld's screen once the cart is in
     private final Listener listener;
 
     private long start = -1;
@@ -95,6 +96,12 @@ final class InsertView extends View {
         labelText.setColor(0xFF1A1A1E);
         labelText.setFakeBoldText(true);
         setKeepScreenOn(true);
+    }
+
+    /** The game's logo for a handheld's screen to show once the cart is in (none: the screen just lights up). */
+    void setScreenLogo(Bitmap b) {
+        screenLogo = b;
+        postInvalidateOnAnimation();
     }
 
     /** Fills in the label after the animation has started (when the game is identified late). */
@@ -1543,8 +1550,8 @@ final class InsertView extends View {
             c.drawRect(bx0 + 4f * s, by0 + 4.6f * s, bx1 - 4f * s, by0 + 5.2f * s, paint);
         }
         // the screen, with a band of bezel left below it
-        if (gb) drawScreen(c, x0 + 23f * s, y0 + 20f * s, x0 + 67f * s, y0 + 60f * s, h, power, 0.8f * s);
-        else drawScreen(c, x0 + 15.5f * s, y0 + 15f * s, x0 + 59.5f * s, y0 + 52f * s, h, power, 0.8f * s);
+        if (gb) drawScreen(c, x0 + 23f * s, y0 + 20f * s, x0 + 67f * s, y0 + 60f * s, h, power, 0.8f * s, true);
+        else drawScreen(c, x0 + 15.5f * s, y0 + 15f * s, x0 + 59.5f * s, y0 + 52f * s, h, power, 0.8f * s, true);
         drawLed(c, x0 + (gb ? 15.5f : 10.5f) * s, y0 + (gb ? 36f : 30f) * s, h, ledOn);
         // D-pad, then A and B on a slant
         drawDpad(c, x0 + (gb ? 22f : 18f) * s, y0 + (gb ? 98f : 84f) * s, (gb ? 24f : 21f) * s, dark, recess);
@@ -1591,7 +1598,7 @@ final class InsertView extends View {
         rect.set(x0 + 50f * s, y0 + 8f * s, x1 - 50f * s, y0 + 80f * s);
         paint.setColor(style.bezel);
         c.drawRoundRect(rect, 7f * s, 7f * s, paint);
-        drawScreen(c, x0 + 72f * s, y0 + 16f * s, x0 + 138f * s, y0 + 66f * s, h, power, 0.8f * s);
+        drawScreen(c, x0 + 72f * s, y0 + 16f * s, x0 + 138f * s, y0 + 66f * s, h, power, 0.8f * s, true);
         // the D-pad: a large round rocker, the power light above it
         float dx = x0 + 28f * s, dy = y0 + 60f * s, dr = 15f * s;
         paint.setColor(0xFF0E0E11);
@@ -1633,7 +1640,7 @@ final class InsertView extends View {
         rect.set(x - 31f * s, yT + 9f * s, x + 31f * s, yT + 60f * s);
         paint.setColor(win);
         c.drawRoundRect(rect, 2f * s, 2f * s, paint);
-        drawScreen(c, x - 26f * s, yT + 14f * s, x + 26f * s, yT + 53f * s, h, power, 0.5f * s);
+        drawScreen(c, x - 26f * s, yT + 14f * s, x + 26f * s, yT + 53f * s, h, power, 0.5f * s, true);  // the logo on the top screen
         paint.setColor(0x66000000);   // speakers either side of the top screen
         for (int sd = -1; sd <= 1; sd += 2)
             for (int i = -1; i <= 1; i++)
@@ -1662,7 +1669,7 @@ final class InsertView extends View {
         rect.set(x - 31f * s, yHb + 8f * s, x + 31f * s, yHb + 57f * s);
         paint.setColor(win);
         c.drawRoundRect(rect, 2f * s, 2f * s, paint);
-        drawScreen(c, x - 26f * s, yHb + 12.5f * s, x + 26f * s, yHb + 51.5f * s, h, power, 0.5f * s);
+        drawScreen(c, x - 26f * s, yHb + 12.5f * s, x + 26f * s, yHb + 51.5f * s, h, power, 0.5f * s, false);
         // power button, D-pad; X A B Y; start and select; the microphone
         roundKey(c, x0 + 12f * s, yHb + 10f * s, 2.2f * s, 0xFF8E929A, recess);
         drawDpad(c, x0 + 23f * s, yHb + 33f * s, 19f * s, dark, recess);
@@ -2090,6 +2097,9 @@ final class InsertView extends View {
             sh(new RadialGradient(cx, (sy0 + sy1) / 2f, 60f * u,
                     Color.argb((int) (46 * power), 220, 230, 240), 0x00DCE6F0, Shader.TileMode.CLAMP));
             c.drawRect(rect, paint);
+            paint.setShader(null);
+            drawScreenLogo(c, sx0, sy0, sx1, sy1, power);
+            rect.set(sx0, sy0, sx1, sy1);
         }
         sh(new LinearGradient(0, sy0, 0, sy0 + 5f * u, 0x59000000, 0x00000000, Shader.TileMode.CLAMP));
         c.drawRect(rect, paint);
@@ -2157,10 +2167,14 @@ final class InsertView extends View {
         c.restore();
     }
 
-    private void drawScreen(Canvas c, float x0, float y0, float x1, float y1, int h, float power, float r) {
+    private void drawScreen(Canvas c, float x0, float y0, float x1, float y1, int h, float power, float r, boolean withLogo) {
         rect.set(x0, y0, x1, y1);
         paint.setColor(blend(style.screenOff, style.screenOn, power));
         c.drawRoundRect(rect, r, r, paint);
+        if (withLogo) {
+            drawScreenLogo(c, x0, y0, x1, y1, power);
+            rect.set(x0, y0, x1, y1);
+        }
         sh(new LinearGradient(x0, y0, x1, y1,
                 new int[]{Color.argb((int) (15 + 36 * power), 255, 255, 255), 0x00FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         c.drawRoundRect(rect, r, r, paint);
@@ -2436,6 +2450,29 @@ final class InsertView extends View {
         int sx = (int) ((bw - sw) / 2), sy = (int) ((bh - sh) / 2);
         src.set(sx, sy, sx + (int) sw, sy + (int) sh);
         c.drawBitmap(b, src, dst, bitmapPaint);
+    }
+
+    /**
+     * The game's logo on a handheld's screen once it's on: fitted in the middle, fading in as the screen warms
+     * up, over a faint dark backing so a light logo still reads on a lit screen.
+     */
+    private void drawScreenLogo(Canvas c, float x0, float y0, float x1, float y1, float power) {
+        Bitmap b = screenLogo;
+        if (b == null || power <= 0.2f) return;
+        float a = clamp01((power - 0.2f) / 0.8f);
+        float scale = Math.min((x1 - x0) * 0.80f / b.getWidth(), (y1 - y0) * 0.66f / b.getHeight());
+        float lw = b.getWidth() * scale, lh = b.getHeight() * scale, cxl = (x0 + x1) / 2f, cyl = (y0 + y1) / 2f;
+        c.save();
+        c.clipRect(x0, y0, x1, y1);
+        sh(new RadialGradient(cxl, cyl, Math.max(lw, lh) * 0.65f, Color.argb((int) (60 * a), 0, 0, 0), 0x00000000, Shader.TileMode.CLAMP));
+        c.drawRect(x0, y0, x1, y1, paint);
+        paint.setShader(null);
+        logoDst.set(cxl - lw / 2f, cyl - lh / 2f, cxl + lw / 2f, cyl + lh / 2f);
+        src.set(0, 0, b.getWidth(), b.getHeight());
+        bitmapPaint.setAlpha((int) (255 * a));
+        c.drawBitmap(b, src, logoDst, bitmapPaint);
+        bitmapPaint.setAlpha(255);
+        c.restore();
     }
 
     /** Logo fitted inside the label, with a soft dark backing so it reads on any art. */
