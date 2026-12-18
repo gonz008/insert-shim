@@ -1,24 +1,37 @@
-"""GBA outline, built like a real part: a trapezoid top (flat across the middle, then 15-degree slopes), sides that
-flare out slightly to their widest point two-thirds of the way down, and crisp squircle bottom corners (about 19%
-of the height) into a bottom that is flat across 75% of the width. Units: body 250 x 143.
-Produces the left half as a dense polyline (top centre -> bottom centre), plus the shoulder cap's seam and
-outer edge, so the Android code can use exactly the same numbers."""
+"""GBA outline. The top is built like a real part: flat across the middle, 15-degree slopes, a tight corner into the
+side. The lower outline is the user's own curve, given as cubic Bezier points on the 1040-px full-body picture
+(face top edge at y 96.5 px, 3.824 px per unit across, 3.8272 down; mirrored with 1040 - x for the right):
+  from the point under the shoulder (70, 175), handle (62, 255)
+  to the widest point (42, 450), with vertical handles (42, 365) and (42, 575)
+  to the start of the flat bottom (185, 640), handle (90, 640), then straight to the centre (520, 640).
+Units: body 250 wide. Produces the left half as a dense polyline (top centre -> bottom centre), plus the
+shoulder cap's seam and outer edge, so the Android code uses exactly the same numbers."""
 import math
 
-BW, BH = 250.0, 143.0
+BW = 250.0
 FLAT = 0.50            # flat part of the top, fraction of the width
 SLOPE = 15.0           # degrees
-R_TOP, R_CORNER = 44.0, 18.0   # soft ease into the slope, soft turn into the side
-SIDE_IN = 104.0                # side heading just under the shoulder: leaning out a little
-WIDE_Y = BH * 2 / 3            # the widest point, two-thirds of the way down
-CORNER = 0.19 * BH             # bottom corner height (about 27 units, ~105 px at the preview size)
-FLAT_BOTTOM = 0.75             # the bottom is flat across the middle 75%
-SQUIRCLE_K = 0.90              # corner handle length: 0.55 would be a circular arc, 0.9 a crisp squircle (n ~ 4)
+R_TOP = 44.0           # soft ease into the slope
 
-def walk(L2, R1, step=0.9):
-    """Turtle from the top centre, heading left (180 deg; y is down). Returns the points and the widest point's y.
-    The side is one gentle arc R1 from SIDE_IN, through straight down (the widest point), on until the corner
-    starts; the corner is a squircle-like cubic into the flat bottom."""
+PX_X0, PX_Y0, PX_UX, PX_UY = 42.0, 96.5, 478.0 / 125.0, 3.8272   # the picture's frame
+def U(px, py):
+    return ((px - PX_X0) / PX_UX, (py - PX_Y0) / PX_UY)
+A, A1 = U(70, 175), U(62, 255)                     # under the shoulder, and its handle
+B0, B, B1 = U(42, 365), U(42, 450), U(42, 575)     # the widest point and its vertical handles
+C0, C = U(90, 640), U(185, 640)                    # the flat bottom's start and its handle
+BH = C[1]                                          # the bottom (about 142 units)
+
+def cubic(p0, p1, p2, p3, n=60):
+    out = []
+    for i in range(1, n + 1):
+        t = i / n; mt = 1 - t
+        out.append((mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
+                    mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t ** 3 * p3[1]))
+    return out
+
+def walk_top(L2, r_corner, step=0.9):
+    """Turtle from the top centre, heading left (180 deg; y is down), over the top and round the corner until it
+    heads the way the lower curve starts (towards A1)."""
     pts = [(BW / 2, 0.0)]
     x, y, h = BW / 2, 0.0, 180.0
     def fwd(d):
@@ -26,54 +39,48 @@ def walk(L2, R1, step=0.9):
         n = max(1, int(d / 3))
         for i in range(n):
             x += math.cos(math.radians(h)) * d / n; y += math.sin(math.radians(h)) * d / n; pts.append((x, y))
-    def arc(r, to, stop_y=None):
+    def arc(r, to):
         nonlocal x, y, h
         turn = to - h; n = max(2, int(abs(math.radians(turn)) * r / step))
         for i in range(n):
             dh = turn / n
             mid = h + dh / 2; ch = 2 * r * math.sin(math.radians(abs(dh)) / 2)
-            nx, ny = x + math.cos(math.radians(mid)) * ch, y + math.sin(math.radians(mid)) * ch
-            if stop_y is not None and ny >= stop_y:
-                f = (stop_y - y) / (ny - y)
-                x, y, h = x + (nx - x) * f, stop_y, h + dh * f
-                pts.append((x, y)); return
-            x, y, h = nx, ny, h + dh
+            x += math.cos(math.radians(mid)) * ch; y += math.sin(math.radians(mid)) * ch; h += dh
             pts.append((x, y))
-    flat_end = BW / 2 - BW * FLAT / 2                 # where the flat would meet the slope, unfilleted
+    flat_end = BW / 2 - BW * FLAT / 2
     t1 = R_TOP * math.tan(math.radians(SLOPE / 2))
     fwd(BW / 2 - flat_end - t1)
     arc(R_TOP, 180 - SLOPE)
     fwd(L2)
-    arc(R_CORNER, SIDE_IN)
-    arc(R1, 90.0)
-    wide_y, wide_x = y, x
-    arc(R1, 60.0, stop_y=BH - CORNER)                 # the slight flare back in, down to where the corner starts
-    # the corner: a cubic from the side (along its heading) to the flat bottom, handles at SQUIRCLE_K of its size
-    p0 = (x, y); p3 = (wide_x + BW * (1 - FLAT_BOTTOM) / 2, BH)
-    a, b = p3[0] - p0[0], p3[1] - p0[1]
-    d = (math.cos(math.radians(h)), math.sin(math.radians(h)))
-    p1 = (p0[0] + d[0] * SQUIRCLE_K * b / d[1], p0[1] + SQUIRCLE_K * b)
-    p2 = (p3[0] - SQUIRCLE_K * a, p3[1])
-    for i in range(1, 41):
-        t = i / 40; mt = 1 - t
-        pts.append((mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
-                    mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] + 3 * mt * t * t * p2[1] + t ** 3 * p3[1]))
-    x, y = p3
-    fwd_pts = max(1, int((BW / 2 - x) / 3))
-    for i in range(1, fwd_pts + 1):
-        pts.append((x + (BW / 2 - x) * i / fwd_pts, BH))
-    return pts, wide_y, (a, b)
+    arc(r_corner, math.degrees(math.atan2(A1[1] - A[1], A1[0] - A[0])))
+    return pts
 
 def solve():
-    """Slope length so the widest point is at x=0, and the side's radius so it sits two-thirds down."""
+    """Slope length and corner radius so the top lands on the point under the shoulder, heading for its handle."""
     from scipy.optimize import least_squares
     def res(v):
-        pts, wy, _ = walk(*v)
-        return [min(p[0] for p in pts), (wy - WIDE_Y) / 2]
-    r = least_squares(res, [40.0, 300.0], bounds=([5, 30], [120, 3000]), diff_step=1e-3)
-    pts, wy, corner = walk(*r.x)
-    minx = min(p[0] for p in pts); pts = [(px - minx, py) for px, py in pts]
-    return pts, tuple(r.x) + corner, wy
+        e = walk_top(*v)[-1]
+        return [e[0] - A[0], e[1] - A[1]]
+    r = least_squares(res, [40.0, 18.0], bounds=([5, 3], [150, 120]), diff_step=1e-3)
+    pts = walk_top(*r.x)
+    pts[-1] = A
+    pts += cubic(A, A1, B0, B) + cubic(B, B1, C0, C)
+    n = max(1, int((BW / 2 - C[0]) / 3))
+    pts += [(C[0] + (BW / 2 - C[0]) * i / n, BH) for i in range(1, n + 1)]
+    return pts, tuple(r.x), B[1]
+
+def to_px(p):
+    return (PX_X0 + p[0] * PX_UX, PX_Y0 + p[1] * PX_UY)
+
+def dist_to(pts, q):
+    """Closest distance (px) from a picture point to the outline."""
+    best = 1e9
+    for a, b in zip(pts, pts[1:]):
+        a, b = to_px(a), to_px(b)
+        dx, dy = b[0] - a[0], b[1] - a[1]; L = dx * dx + dy * dy or 1
+        t = max(0, min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L))
+        best = min(best, math.hypot(a[0] + t * dx - q[0], a[1] + t * dy - q[1]))
+    return best
 
 def cap(pts, t_in=3.5, t_out=3.0, band=4.0, start_frac=0.06, end_y=25.0):
     """Shoulder cap from 35% along the slope (covering about 65% of it), round the corner and down the side to
@@ -112,9 +119,9 @@ if __name__ == '__main__':
     import sys
     pts, params, wy = solve()
     seam, outer = cap(pts, band=0.0)   # InsertView lifts the cap onto the top surface itself (GBA_BAND)
-    print('points', len(pts), 'L2 %.2f R1 %.1f corner %.1f x %.1f' % params, 'widest y %.1f' % wy)
-    ys = [p[1] for p in pts]; print('bottom', round(max(ys), 2), 'min x', round(min(p[0] for p in pts), 3))
-    flat = [p for p in pts if abs(p[1] - BH) < 0.01]; print('flat bottom from x', round(min(p[0] for p in flat), 2))
-    print('cap points', len(seam), 'seam from', [round(v, 1) for v in seam[0]], 'to', [round(v, 1) for v in seam[-1]])
+    print('points', len(pts), 'slope %.2f corner radius %.2f' % params, 'widest y %.1f' % wy, 'bottom %.2f' % BH)
+    for q in [(52, 300), (62, 575), (115, 620)]:
+        print('check', q, 'off by %.1f px' % dist_to(pts, q))
+    print('cap points', len(seam), 'seam from', [round(float(v), 1) for v in seam[0]], 'to', [round(float(v), 1) for v in seam[-1]])
     if len(sys.argv) > 1:
         open(sys.argv[1], 'w').write('\n\n'.join([java('GBA_HALF', pts), java('GBA_SEAM', seam), java('GBA_OUTER', outer)]) + '\n')
