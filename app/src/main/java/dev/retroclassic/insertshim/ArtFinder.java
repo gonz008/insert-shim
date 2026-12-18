@@ -24,10 +24,14 @@ final class ArtFinder {
     private static final int MAX_DEPTH = 6;
     private static final int MAX_ENTRIES = 6000;
 
-    /** The label picture, plus the game's logo when the picture is logo-less hero art. */
+    /**
+     * The label picture, plus the game's logo when the picture is logo-less hero art; and the logo on its own
+     * (`screenLogo`) for a handheld's screen to show once the cart is in.
+     */
     static final class Art {
         Bitmap picture;
         Bitmap logo;
+        Bitmap screenLogo;
     }
 
     static Art find(String romPath, String explicitArt, long budgetMs) {
@@ -39,10 +43,11 @@ final class ArtFinder {
         File pic = locate(romPath, budgetMs);
         if (pic == null) return art;
         art.picture = decode(pic);
-        if (art.picture != null && pic.getPath().toLowerCase(Locale.ROOT).contains("/hero/")) {
-            File platformDir = pic.getParentFile() == null ? null : pic.getParentFile().getParentFile();
-            if (platformDir != null) art.logo = decode(matchIn(new File(platformDir, "logo"), romPath));
-        }
+        // Cocoon keeps each kind of picture in its own folder beside "logo" (downloaded_media/<platform>/<kind>/)
+        File platformDir = pic.getParentFile() == null ? null : pic.getParentFile().getParentFile();
+        Bitmap logo = platformDir == null ? null : decode(matchIn(new File(platformDir, "logo"), romPath));
+        if (art.picture != null && pic.getPath().toLowerCase(Locale.ROOT).contains("/hero/")) art.logo = logo;
+        art.screenLogo = logo;
         return art;
     }
 

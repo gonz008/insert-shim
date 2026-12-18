@@ -119,7 +119,10 @@ final class LaunchCover implements InsertView.Listener {
         ArtFinder.Art art = ArtFinder.find(rom, null, 250);
         String title = ShimLogic.titleFromPath(rom);
         main.post(() -> {
-            if (!ended && anim != null) anim.setLabel(title, art.picture, art.logo);
+            if (!ended && anim != null) {
+                anim.setLabel(title, art.picture, art.logo);
+                anim.setScreenLogo(art.screenLogo);
+            }
         });
     }
 
@@ -132,9 +135,11 @@ final class LaunchCover implements InsertView.Listener {
         }
         platform = plat;
         Diag.log("animation: system " + plat + ", title '" + title + "', art " + (art.picture != null ? "yes" : "no")
-                + (art.logo != null ? " + logo" : "") + ", " + (SystemClock.uptimeMillis() - t0) + " ms after start");
+                + (art.logo != null ? " + logo" : "") + (art.screenLogo != null ? ", screen logo" : "")
+                + ", " + (SystemClock.uptimeMillis() - t0) + " ms after start");
         sounds = new InsertSounds();
         anim = new InsertView(context, ShimLogic.styleFor(plat), title, art.picture, art.logo, this);
+        anim.setScreenLogo(art.screenLogo);
         anim.setHoldAfterInsert(true);
         try {
             wm.addView(anim, params());
