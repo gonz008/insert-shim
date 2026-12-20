@@ -86,7 +86,7 @@ public class InsertActivity extends Activity implements InsertView.Listener {
         ArtFinder.Art art = ArtFinder.find(game.path, game.artPath, 220);
         sounds = new InsertSounds();
         view = new InsertView(this, ShimLogic.styleFor(game.platform), game.title, art.picture, art.logo, this);
-        view.setScreenLogo(art.screenLogo);
+        view.setLogoArt(art.logoArt);
 
         overlay = !game.preview && Cover.allowed(this) && addOverlay(view);
         if (overlay) {

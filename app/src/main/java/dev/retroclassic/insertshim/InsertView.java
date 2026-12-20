@@ -43,7 +43,7 @@ final class InsertView extends View {
     private String title;
     private Bitmap art;
     private Bitmap logo;
-    private Bitmap screenLogo; // shown on a handheld's screen once the cart is in
+    private Bitmap logoArt; // the game's logo (Cocoon's logo folder): cartridge labels, and a handheld's screen once on
     private Bitmap greenLogo;  // the same logo in the original Game Boy's four greens (made once)
     private Bitmap greenFrom;
     private final Listener listener;
@@ -100,9 +100,12 @@ final class InsertView extends View {
         setKeepScreenOn(true);
     }
 
-    /** The game's logo for a handheld's screen to show once the cart is in (none: the screen just lights up). */
-    void setScreenLogo(Bitmap b) {
-        screenLogo = b;
+    /**
+     * The game's logo from Cocoon's logo folder: the art on cartridge labels, and what a handheld's screen shows
+     * once the cart is in. None: labels fall back to the other art (or the title) and the screen just lights up.
+     */
+    void setLogoArt(Bitmap b) {
+        logoArt = b;
         postInvalidateOnAnimation();
     }
 
@@ -2372,7 +2375,25 @@ final class InsertView extends View {
         if ((kind == BACK || kind == GFRONT) && !back) {
             gbaLedge(c, r, w, h); // the GBA cart's top handle, the only part left out once it's in
         }
-        if (art != null) {
+        if (logoArt != null) {
+            // the game's logo on a dark printed ground, fitted whole (logos are made to sit on dark)
+            c.save();
+            path.reset();
+            path.addRoundRect(focus, new float[]{lr, lr, lr, lr, focusBottomR, focusBottomR, focusBottomR, focusBottomR}, Path.Direction.CW);
+            c.clipPath(path);
+            sh(new LinearGradient(0, focus.top, 0, focus.bottom, 0xFF262832, 0xFF111217, Shader.TileMode.CLAMP));
+            c.drawRect(focus, paint);
+            sh(new RadialGradient(focus.centerX(), focus.centerY(), Math.max(focus.width(), focus.height()) * 0.6f,
+                    0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            c.drawRect(focus, paint);
+            paint.setShader(null);
+            float scale = Math.min(focus.width() * 0.86f / logoArt.getWidth(), focus.height() * 0.74f / logoArt.getHeight());
+            float lw = logoArt.getWidth() * scale, lh = logoArt.getHeight() * scale;
+            logoDst.set(focus.centerX() - lw / 2f, focus.centerY() - lh / 2f, focus.centerX() + lw / 2f, focus.centerY() + lh / 2f);
+            src.set(0, 0, logoArt.getWidth(), logoArt.getHeight());
+            c.drawBitmap(logoArt, src, logoDst, bitmapPaint);
+            c.restore();
+        } else if (art != null) {
             c.save();
             path.reset();
             path.addRoundRect(focus, new float[]{lr, lr, lr, lr, focusBottomR, focusBottomR, focusBottomR, focusBottomR}, Path.Direction.CW);
@@ -2459,7 +2480,7 @@ final class InsertView extends View {
      * up, over a faint dark backing so a light logo still reads on a lit screen.
      */
     private void drawScreenLogo(Canvas c, float x0, float y0, float x1, float y1, float power) {
-        Bitmap b = screenLogo;
+        Bitmap b = logoArt;
         if (b == null || power <= 0.2f) return;
         if (style.model == ShimLogic.Style.GB) b = greenLogo(b);   // the original can only show four greens
         float a = clamp01((power - 0.2f) / 0.8f);

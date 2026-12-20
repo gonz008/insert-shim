@@ -25,30 +25,93 @@ final class ArtFinder {
     private static final int MAX_ENTRIES = 6000;
 
     /**
-     * The label picture, plus the game's logo when the picture is logo-less hero art; and the logo on its own
-     * (`screenLogo`) for a handheld's screen to show once the cart is in.
+     * The picture (hero art first), plus the game's logo when the picture is logo-less hero art; and the logo on
+     * its own (`logoArt`, from Cocoon's logo folder): the art on cartridge labels and on a handheld's screen once
+     * the cart is in.
      */
     static final class Art {
         Bitmap picture;
         Bitmap logo;
-        Bitmap screenLogo;
+        Bitmap logoArt;
+        String logoPath; // where the logo came from, for the detection log
     }
 
     static Art find(String romPath, String explicitArt, long budgetMs) {
         Art art = new Art();
-        if (explicitArt != null) {
-            art.picture = decode(new File(explicitArt));
-            if (art.picture != null) return art;
+        File pic = null;
+        if (explicitArt != null) art.picture = decode(new File(explicitArt));
+        if (art.picture == null) {
+            pic = locate(romPath, budgetMs);
+            if (pic != null) art.picture = decode(pic);
         }
-        File pic = locate(romPath, budgetMs);
-        if (pic == null) return art;
-        art.picture = decode(pic);
-        // Cocoon keeps each kind of picture in its own folder beside "logo" (downloaded_media/<platform>/<kind>/)
-        File platformDir = pic.getParentFile() == null ? null : pic.getParentFile().getParentFile();
-        Bitmap logo = platformDir == null ? null : decode(matchIn(new File(platformDir, "logo"), romPath));
-        if (art.picture != null && pic.getPath().toLowerCase(Locale.ROOT).contains("/hero/")) art.logo = logo;
-        art.screenLogo = logo;
+        File logoFile = locateLogo(romPath, pic);
+        Bitmap logo = decode(logoFile);
+        if (logo != null) {
+            art.logoArt = logo;
+            art.logoPath = logoFile.getPath();
+        }
+        if (art.picture != null && pic != null && pic.getPath().toLowerCase(Locale.ROOT).contains("/hero/")) art.logo = logo;
         return art;
+    }
+
+    /**
+     * The game's logo. Cocoon keeps one per game in downloaded_media/<platform>/logo/, named after the ROM file.
+     * Folders are tried in this order: the ROM's own system (by folder name or detected system), then the folder
+     * the picture came from, then every other platform. An exact file-name match anywhere beats a same-title
+     * match, so a game with the same title on another system doesn't take its logo.
+     */
+    static File locateLogo(String romPath, File near) {
+        if (romPath == null || ShimLogic.baseName(romPath).isEmpty()) return null;
+        File romDir = new File(romPath).getParentFile();
+        String sys = romDir == null ? "" : romDir.getName().toLowerCase(Locale.ROOT);
+        String plat = ShimLogic.inferPlatform(romPath);
+        File nearPlatform = near == null || near.getParentFile() == null ? null : near.getParentFile().getParentFile();
+        java.util.ArrayList<File> own = new java.util.ArrayList<>(), beside = new java.util.ArrayList<>(),
+                rest = new java.util.ArrayList<>();
+        if (romDir != null) {                       // ES-DE style, beside the ROMs
+            File d = new File(new File(romDir, "media"), "logo");
+            if (d.isDirectory()) own.add(d);
+        }
+        for (String root : ROOTS) {
+            File[] platforms = new File(root).listFiles();
+            if (platforms == null) continue;
+            for (File p : platforms) {
+                File d = new File(p, "logo");
+                if (!d.isDirectory()) continue;
+                String n = p.getName().toLowerCase(Locale.ROOT);
+                if (n.equals(sys) || n.equals(plat)) own.add(d);
+                else if (p.equals(nearPlatform)) beside.add(d);
+                else rest.add(d);
+            }
+        }
+        java.util.ArrayList<File> logoDirs = new java.util.ArrayList<>(own);
+        logoDirs.addAll(beside);
+        logoDirs.addAll(rest);
+        for (File d : logoDirs) {
+            File f = exactIn(d, romPath);
+            if (f != null) return f;
+        }
+        for (File d : logoDirs) {
+            File f = matchIn(d, romPath);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    /** A picture in one folder with exactly the ROM's file name (any picture extension). */
+    private static File exactIn(File dir, String romPath) {
+        File[] files = dir.listFiles();
+        if (files == null) return null;
+        String base = ShimLogic.baseName(romPath).toLowerCase(Locale.ROOT);
+        for (File f : files) {
+            if (f.isFile() && isPicture(f) && ShimLogic.baseName(f.getName()).toLowerCase(Locale.ROOT).equals(base)) return f;
+        }
+        return null;
+    }
+
+    private static boolean isPicture(File f) {
+        String n = f.getName().toLowerCase(Locale.ROOT);
+        return n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".webp");
     }
 
     /** Looks only in one folder, for a file matching the ROM by name or title. */
@@ -59,7 +122,7 @@ final class ArtFinder {
         String key = ShimLogic.matchKey(romPath);
         File loose = null;
         for (File f : files) {
-            if (!f.isFile()) continue;
+            if (!f.isFile() || !isPicture(f)) continue;
             String stem = ShimLogic.baseName(f.getName()).toLowerCase(Locale.ROOT);
             if (stem.equals(base)) return f;
             if (loose == null && ShimLogic.matchKey(f.getName()).equals(key)) loose = f;
@@ -80,6 +143,8 @@ final class ArtFinder {
 
         // Also look beside the ROM folder (e.g. "Rom Saves/nes/media/covers").
         File romDir = new File(romPath).getParentFile();
+        String sys = romDir == null ? "" : "/" + romDir.getName().toLowerCase(Locale.ROOT) + "/";
+        String plat = "/" + ShimLogic.inferPlatform(romPath) + "/";
         String[] roots = romDir == null ? ROOTS : append(ROOTS, new File(romDir, "media").getPath());
 
         for (String root : roots) {
@@ -114,7 +179,9 @@ final class ArtFinder {
                     if (stem.equals(base)) nameScore = 2;                       // same file name as the ROM
                     else if (ShimLogic.matchKey(stem).equals(baseKey)) nameScore = 1; // same title, different tags
                     else continue;
-                    int score = score(f.getPath().toLowerCase(Locale.ROOT)) + nameScore;
+                    String lp = f.getPath().toLowerCase(Locale.ROOT);
+                    int score = score(lp) + nameScore;
+                    if (lp.contains(sys) || lp.contains(plat)) score += 1;   // the game's own system first
                     if (score > bestScore) {
                         bestScore = score;
                         best = f;
