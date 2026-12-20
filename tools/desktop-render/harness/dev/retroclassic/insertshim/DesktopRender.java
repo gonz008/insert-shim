@@ -53,7 +53,7 @@ public final class DesktopRender {
                     public void onInsert() {}
                     public void onFinished() {}
                 });
-        v.setScreenLogo(logo());        // a handheld's screen shows the logo once the cart is in
+        v.setLogoArt(logo());        // a handheld's screen shows the logo once the cart is in
         v.setHoldAfterInsert(true);     // as the watcher's overlay uses it
         v.layoutForDesktop(w, h);
         SystemClock.now = 0;
