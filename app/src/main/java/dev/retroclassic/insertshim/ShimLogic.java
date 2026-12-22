@@ -56,6 +56,8 @@ public final class ShimLogic {
     /** Default player per system, matching "Cocoon Setup and Player-Core Mapping". */
     public static Target defaultTarget(String platform) {
         if (platform == null) return null;
+        Target user = TARGET_OVERRIDES.get(platform);
+        if (user != null) return user;
         switch (platform) {
             case "nes": return ra("nestopia");
             case "snes": return ra("snes9x");
@@ -82,6 +84,30 @@ public final class ShimLogic {
 
     private static void alias(String platform, String... names) {
         for (String n : names) ALIASES.put(normalize(n), platform);
+    }
+
+    /** Folder names the user added (settings), checked before the built-in names. */
+    private static final Map<String, String> USER_ALIASES = new HashMap<>();
+    /** Emulator per system chosen by the user (settings), used before the defaults. */
+    private static final Map<String, Target> TARGET_OVERRIDES = new HashMap<>();
+
+    private static String aliasFor(String normalized) {
+        String u = USER_ALIASES.get(normalized);
+        return u != null ? u : ALIASES.get(normalized);
+    }
+
+    /** Adds a folder name for a system, e.g. "Game Boy Advance" -> gba. */
+    public static void addAlias(String name, String platform) {
+        if (name != null && platform != null && !normalize(name).isEmpty()) USER_ALIASES.put(normalize(name), platform);
+    }
+
+    public static void setTargetOverride(String platform, Target t) {
+        if (platform != null && t != null) TARGET_OVERRIDES.put(platform, t);
+    }
+
+    public static void clearUserConfig() {
+        USER_ALIASES.clear();
+        TARGET_OVERRIDES.clear();
     }
 
     private static void ext(String platform, String... exts) {
@@ -130,7 +156,7 @@ public final class ShimLogic {
     /** Accepts "nes", "Nintendo 64", "pico-8" etc.; returns a canonical id or null. */
     public static String canonicalPlatform(String name) {
         if (name == null) return null;
-        return ALIASES.get(normalize(name));
+        return aliasFor(normalize(name));
     }
 
     /**
@@ -142,7 +168,7 @@ public final class ShimLogic {
         String p = path.replace('\\', '/');
         String[] parts = p.split("/");
         for (int i = parts.length - 2; i >= 0; i--) {
-            String hit = ALIASES.get(normalize(parts[i]));
+            String hit = aliasFor(normalize(parts[i]));
             if (hit != null) return hit;
         }
         String name = parts[parts.length - 1].toLowerCase(Locale.ROOT);
