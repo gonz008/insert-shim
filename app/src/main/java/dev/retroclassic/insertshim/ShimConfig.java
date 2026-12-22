@@ -1,0 +1,296 @@
+package dev.retroclassic.insertshim;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Everything that differs between people's handhelds: ROM folders, artwork folders, extra
+ * system-folder names and per-system emulators. Detected on first run; editable in the app;
+ * exportable as InsertShim/settings.json so a setup can be copied to another device or shared.
+ */
+final class ShimConfig {
+    private ShimConfig() {}
+
+    static final String FILE_NAME = "settings.json";
+
+    /** Folder names people use for a ROM collection (checked at the top of every storage). */
+    private static final String[] ROM_ROOT_NAMES = {
+            "Rom Saves", "ROMs", "Roms", "roms", "ROM", "Games", "games", "Emulation", "emulation",
+            "Emulation/roms", "ES-DE/ROMs", "RetroGames", "Retro"};
+    /** Artwork folders of the frontends we know (relative to the top of a storage). */
+    private static final String[] MEDIA_NAMES = {
+            "Cocoon Data/downloaded_media", "Cocoon/downloaded_media", "Cocoon/media",
+            "ES-DE/downloaded_media", "Daijishou/media", "Daijisho/media", "media"};
+
+    static List<String> romFolders = new ArrayList<>();
+    static List<String> mediaFolders = new ArrayList<>();
+    /** Extra folder name -> system id (gba, snes, …), on top of the built-in names. */
+    static Map<String, String> aliases = new LinkedHashMap<>();
+    /** System id -> emulator ("retroarch:mgba", "duckstation", "pico8"), for the old player mode. */
+    static Map<String, String> emulators = new LinkedHashMap<>();
+    private static boolean loaded;
+
+    // ------------------------------------------------------------------ load / save
+
+    static synchronized void load(Context c) {
+        if (loaded) return;
+        SharedPreferences p = prefs(c);
+        String json = p.getString("config", null);
+        boolean ok = false;
+        if (json != null) {
+            try {
+                fromJson(new JSONObject(json));
+                ok = true;
+            } catch (Exception e) {
+                Diag.log("settings unreadable, detecting again: " + e);
+            }
+        }
+        if (!ok) {
+            detect(c);
+            save(c);
+        }
+        apply();
+        loaded = true;
+    }
+
+    static synchronized void save(Context c) {
+        try {
+            prefs(c).edit().putString("config", toJson().toString(2)).apply();
+        } catch (Exception e) {
+            Diag.log("settings not saved: " + e);
+        }
+        apply();
+    }
+
+    /** Pushes aliases and emulator choices into the pure-Java logic. */
+    private static void apply() {
+        ShimLogic.clearUserConfig();
+        for (Map.Entry<String, String> e : aliases.entrySet()) {
+            String sys = ShimLogic.canonicalPlatform(e.getValue());
+            if (sys != null) ShimLogic.addAlias(e.getKey(), sys);
+        }
+        for (Map.Entry<String, String> e : emulators.entrySet()) {
+            String sys = ShimLogic.canonicalPlatform(e.getKey());
+            ShimLogic.Target t = ShimLogic.parseTarget(e.getValue());
+            if (sys != null && t != null) ShimLogic.setTargetOverride(sys, t);
+        }
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("shim_config", Context.MODE_PRIVATE);
+    }
+
+    static boolean firstRun(Context c) {
+        SharedPreferences p = prefs(c);
+        boolean first = !p.getBoolean("seen", false);
+        if (first) p.edit().putBoolean("seen", true).apply();
+        return first;
+    }
+
+    // ------------------------------------------------------------------ detection
+
+    /** Top of every storage: internal first, then SD cards. */
+    static List<File> storages(Context c) {
+        List<File> out = new ArrayList<>();
+        try {
+            StorageManager sm = c.getSystemService(StorageManager.class);
+            for (StorageVolume v : sm.getStorageVolumes()) {
+                File d = v.getDirectory();
+                if (d != null && d.isDirectory() && !out.contains(d)) out.add(d);
+            }
+        } catch (Throwable ignored) {
+        }
+        File internal = new File("/storage/emulated/0");
+        if (!out.contains(internal)) out.add(0, internal);
+        return out;
+    }
+
+    /** Finds ROM folders and artwork folders on every storage. Replaces the folder lists. */
+    static String detect(Context c) {
+        romFolders = new ArrayList<>();
+        mediaFolders = new ArrayList<>();
+        for (File s : storages(c)) {
+            for (String n : ROM_ROOT_NAMES) {
+                File f = new File(s, n);
+                if (f.isDirectory() && !containsPath(romFolders, f)) romFolders.add(f.getPath());
+            }
+            // Any other top-level folder holding two or more system folders (gba, snes, …).
+            File[] top = s.listFiles();
+            if (top != null) for (File t : top) {
+                if (!t.isDirectory() || t.getName().startsWith(".") || t.getName().equals("Android")) continue;
+                if (containsPath(romFolders, t)) continue;
+                if (systemChildren(t) >= 2) romFolders.add(t.getPath());
+            }
+            for (String n : MEDIA_NAMES) {
+                File f = new File(s, n);
+                if (f.isDirectory() && (!n.equals("media") || systemChildren(f) >= 1)) mediaFolders.add(f.getPath());
+            }
+        }
+        StringBuilder o = new StringBuilder("ROM folders found: " + romFolders.size() + "\n");
+        for (String f : romFolders) o.append("  ").append(f).append('\n');
+        o.append("Artwork folders found: ").append(mediaFolders.size()).append('\n');
+        for (String f : mediaFolders) o.append("  ").append(f).append('\n');
+        if (romFolders.isEmpty()) o.append("No ROM folder found. Add yours under Settings (one folder per line).\n");
+        Diag.log(o.toString().trim().replace('\n', ' '));
+        return o.toString();
+    }
+
+    private static int systemChildren(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return 0;
+        int n = 0;
+        for (File k : kids) {
+            if (k.isDirectory() && (ShimLogic.canonicalPlatform(k.getName()) != null || aliases.containsKey(k.getName()))) n++;
+        }
+        return n;
+    }
+
+    private static boolean containsPath(List<String> list, File f) {
+        String p = f.getPath().toLowerCase(Locale.ROOT);
+        for (String s : list) {
+            String q = s.toLowerCase(Locale.ROOT);
+            if (q.equals(p) || p.startsWith(q + "/")) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ text form (settings screen)
+
+    static String foldersText(List<String> l) {
+        return String.join("\n", l);
+    }
+
+    static List<String> parseFolders(String text) {
+        List<String> out = new ArrayList<>();
+        for (String line : text.split("\n")) {
+            String s = line.trim();
+            if (s.isEmpty() || s.startsWith("#")) continue;
+            if (s.startsWith("/sdcard/")) s = "/storage/emulated/0/" + s.substring(8);
+            if (!s.startsWith("/")) s = "/storage/emulated/0/" + s;
+            while (s.length() > 1 && s.endsWith("/")) s = s.substring(0, s.length() - 1);
+            if (!out.contains(s)) out.add(s);
+        }
+        return out;
+    }
+
+    static String mapText(Map<String, String> m) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : m.entrySet()) b.append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
+        return b.toString().trim();
+    }
+
+    /** "name = value" lines. Returns problems found (empty if all fine). */
+    static String parseMap(String text, Map<String, String> into, boolean emulatorsMode) {
+        into.clear();
+        StringBuilder bad = new StringBuilder();
+        for (String line : text.split("\n")) {
+            String s = line.trim();
+            if (s.isEmpty() || s.startsWith("#")) continue;
+            int eq = s.indexOf('=');
+            if (eq <= 0) {
+                bad.append("  not \"name = value\": ").append(s).append('\n');
+                continue;
+            }
+            String k = s.substring(0, eq).trim(), v = s.substring(eq + 1).trim();
+            if (emulatorsMode) {
+                if (ShimLogic.canonicalPlatform(k) == null) bad.append("  unknown system: ").append(k).append('\n');
+                else if (ShimLogic.parseTarget(v) == null) bad.append("  unknown emulator: ").append(v)
+                        .append(" (use retroarch:<core>, duckstation or pico8)\n");
+                else into.put(k, v);
+            } else {
+                if (ShimLogic.canonicalPlatform(v) == null) bad.append("  unknown system: ").append(v).append('\n');
+                else into.put(k, v);
+            }
+        }
+        return bad.toString();
+    }
+
+    // ------------------------------------------------------------------ JSON export / import
+
+    static File exportFile() {
+        return new File("/storage/emulated/0/InsertShim", FILE_NAME);
+    }
+
+    static JSONObject toJson() throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("about", "Insert Shim settings. Folders are full paths; systems use ids like gba, snes, nes, psx.");
+        o.put("romFolders", new JSONArray(romFolders));
+        o.put("mediaFolders", new JSONArray(mediaFolders));
+        o.put("systemAliases", new JSONObject(aliases));
+        o.put("emulators", new JSONObject(emulators));
+        return o;
+    }
+
+    static void fromJson(JSONObject o) throws Exception {
+        List<String> r = new ArrayList<>(), m = new ArrayList<>();
+        JSONArray a = o.optJSONArray("romFolders");
+        if (a != null) for (int i = 0; i < a.length(); i++) r.add(a.getString(i));
+        a = o.optJSONArray("mediaFolders");
+        if (a != null) for (int i = 0; i < a.length(); i++) m.add(a.getString(i));
+        Map<String, String> al = readMap(o.optJSONObject("systemAliases"));
+        Map<String, String> em = readMap(o.optJSONObject("emulators"));
+        romFolders = r;
+        mediaFolders = m;
+        aliases = al;
+        emulators = em;
+    }
+
+    private static Map<String, String> readMap(JSONObject j) throws Exception {
+        Map<String, String> m = new LinkedHashMap<>();
+        if (j == null) return m;
+        Iterator<String> it = j.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            m.put(k, j.getString(k));
+        }
+        return m;
+    }
+
+    static String exportTo(Context c) {
+        try {
+            File f = exportFile();
+            f.getParentFile().mkdirs();
+            try (FileOutputStream os = new FileOutputStream(f)) {
+                os.write(toJson().toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            return "Saved to " + f.getPath() + ". Copy it to another device's InsertShim folder and press Import.";
+        } catch (Exception e) {
+            return "Export failed: " + e.getMessage() + " (is All files access on?)";
+        }
+    }
+
+    static String importFrom(Context c) {
+        File f = exportFile();
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) Math.min(f.length(), 1 << 20)];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            fromJson(new JSONObject(new String(b, 0, n, StandardCharsets.UTF_8)));
+            save(c);
+            return "Imported " + f.getPath() + ": " + romFolders.size() + " ROM folders, "
+                    + mediaFolders.size() + " artwork folders, " + aliases.size() + " aliases, "
+                    + emulators.size() + " emulator choices. Turn the watcher off and on to use them.";
+        } catch (java.io.FileNotFoundException e) {
+            return "No file at " + f.getPath() + ". Put a settings.json there first (Export makes one).";
+        } catch (Exception e) {
+            return "Import failed: " + e.getMessage();
+        }
+    }
+}

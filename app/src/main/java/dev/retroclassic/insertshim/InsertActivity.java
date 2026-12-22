@@ -42,6 +42,7 @@ public class InsertActivity extends Activity implements InsertView.Listener {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ShimConfig.load(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         // Only one kept-alive session at a time.

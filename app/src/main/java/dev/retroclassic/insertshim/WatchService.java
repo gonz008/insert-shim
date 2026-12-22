@@ -61,12 +61,70 @@ public class WatchService extends AccessibilityService {
         running = true;
         stopping = false;
         Diag.init(this);
+        ShimConfig.load(this);
         Diag.log("watcher started");
         romWatch = new RomWatch();
         romWatch.start();
-        Thread t = new Thread(this::logLoop, "InsertShimWatch");
+        Thread t = new Thread(() -> {
+            noRoot = !hasRootNow();
+            Diag.log(noRoot ? "mode: no root (game starts seen from window changes)" : "mode: root (system log)");
+            if (!noRoot) logLoop();
+        }, "InsertShimWatch");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** True when the root shell answered (checked once at start). */
+    private static boolean hasRootNow() {
+        String out = Root.run("echo ROOT_OK", 8000);
+        return out != null && out.contains("ROOT_OK");
+    }
+
+    // ------------------------------------------------------------------ no-root mode
+
+    /** Set when root isn't available: game starts come from accessibility window events. */
+    static volatile boolean noRoot;
+    /** Uptime of the last ROM open we animated, so one launch gives one animation. */
+    private long lastAnimatedOpen;
+    private long lastEventAt;
+
+    /**
+     * Without root we can't read the system log or ask whether the emulator is running. A fresh
+     * game launch always opens a ROM file (Cocoon touches it, then the emulator reads it); going
+     * back to a running game doesn't. So: an emulator window appears + a ROM was opened within
+     * the last few seconds that we haven't animated yet = a new game.
+     */
+    private void onEmulatorWindow(String pkg) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastEventAt < 400) return; // several window events per launch
+        lastEventAt = now;
+        long since = Math.max(lastAnimatedOpen, now - 8000);
+        String rom = romWatch != null ? romWatch.romAfter(since) : null;
+        if (rom != null) {
+            startNoRoot(pkg, now);
+            return;
+        }
+        // The emulator may read the ROM a moment after its window shows.
+        main.postDelayed(() -> {
+            String late = romWatch != null ? romWatch.romAfter(Math.max(lastAnimatedOpen, now - 8000)) : null;
+            if (late != null) startNoRoot(pkg, now);
+            else Diag.log("emulator window, no new ROM opened: treated as a resume");
+        }, 1200);
+    }
+
+    private long lastStartAt = -100_000;
+
+    private void startNoRoot(String pkg, long t0) {
+        lastAnimatedOpen = romWatch.lastOpenTime();
+        // One launch opens the ROM twice (frontend, then emulator) and fires several window
+        // events: animate once per 10 s.
+        if (t0 - lastStartAt < 10_000) return;
+        lastStartAt = t0;
+        Diag.log("no-root: new game in " + pkg);
+        if (Session.launchedWithin(this, 6000)) return;
+        if (current != null) current.end();
+        current = new LaunchCover(this, romWatch, pkg, 0, t0);
+        current.start();
     }
 
     private void logLoop() {
@@ -184,7 +242,13 @@ public class WatchService extends AccessibilityService {
         return Launcher.DUCKSTATION_PACKAGE.equals(pkg);
     }
 
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (!noRoot || event == null) return;
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence p = event.getPackageName();
+        if (p == null || !isEmulator(p.toString())) return;
+        onEmulatorWindow(p.toString());
+    }
 
     @Override public void onInterrupt() { }
 

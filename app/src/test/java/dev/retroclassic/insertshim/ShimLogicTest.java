@@ -79,6 +79,18 @@ public final class ShimLogicTest {
         eq("snes grips", true, ShimLogic.styleFor("snes").sideGrips);
         eq("snes buttons", 2, ShimLogic.styleFor("snes").buttons);
 
+        // User settings: extra folder names and emulator choices
+        eq("no alias yet", null, ShimLogic.inferPlatform("/storage/3935-6430/My Games/Advance Wars Folder/aw.zip"));
+        ShimLogic.addAlias("Advance Wars Folder", "gba");
+        eq("user alias", "gba", ShimLogic.inferPlatform("/storage/3935-6430/My Games/Advance Wars Folder/aw.zip"));
+        eq("builtin still", "snes", ShimLogic.inferPlatform("/storage/emulated/0/ROMs/snes/smw.sfc"));
+        eq("default gba core", "mgba", ShimLogic.defaultTarget("gba").core);
+        ShimLogic.setTargetOverride("gba", ShimLogic.parseTarget("retroarch:vbam"));
+        eq("override core", "vbam", ShimLogic.defaultTarget("gba").core);
+        ShimLogic.clearUserConfig();
+        eq("cleared core", "mgba", ShimLogic.defaultTarget("gba").core);
+        eq("cleared alias", null, ShimLogic.inferPlatform("/storage/3935-6430/My Games/Advance Wars Folder/aw.zip"));
+
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
             System.exit(1);
