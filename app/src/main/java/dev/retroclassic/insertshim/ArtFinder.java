@@ -15,12 +15,18 @@ import java.util.Locale;
 final class ArtFinder {
     private ArtFinder() {}
 
-    private static final String[] ROOTS = {
+    private static final String[] DEFAULT_ROOTS = {
             "/storage/emulated/0/Cocoon Data/downloaded_media",
             "/storage/emulated/0/Cocoon/downloaded_media",
             "/storage/emulated/0/Cocoon/media",
             "/storage/emulated/0/ES-DE/downloaded_media",
     };
+
+    /** Artwork folders from the settings, else the known frontend folders. */
+    private static String[] roots() {
+        if (ShimConfig.mediaFolders == null || ShimConfig.mediaFolders.isEmpty()) return DEFAULT_ROOTS;
+        return ShimConfig.mediaFolders.toArray(new String[0]);
+    }
     private static final int MAX_DEPTH = 6;
     private static final int MAX_ENTRIES = 6000;
 
@@ -72,7 +78,7 @@ final class ArtFinder {
             File d = new File(new File(romDir, "media"), "logo");
             if (d.isDirectory()) own.add(d);
         }
-        for (String root : ROOTS) {
+        for (String root : roots()) {
             File[] platforms = new File(root).listFiles();
             if (platforms == null) continue;
             for (File p : platforms) {
@@ -145,7 +151,7 @@ final class ArtFinder {
         File romDir = new File(romPath).getParentFile();
         String sys = romDir == null ? "" : "/" + romDir.getName().toLowerCase(Locale.ROOT) + "/";
         String plat = "/" + ShimLogic.inferPlatform(romPath) + "/";
-        String[] roots = romDir == null ? ROOTS : append(ROOTS, new File(romDir, "media").getPath());
+        String[] roots = romDir == null ? roots() : append(roots(), new File(romDir, "media").getPath());
 
         for (String root : roots) {
             ArrayDeque<File> dirs = new ArrayDeque<>();

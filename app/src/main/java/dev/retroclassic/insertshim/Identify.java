@@ -35,7 +35,11 @@ final class Identify {
             }
             Diag.log("no ROM open seen within " + WAIT_MS + " ms");
         }
-        // No ROM seen: at least find the system from the core RetroArch loaded.
+        // No ROM seen: at least find the system from the core RetroArch loaded (root only).
+        if (pid <= 0) {
+            Diag.log("no ROM seen and no root: system unknown");
+            return r;
+        }
         String out = Root.run("grep -m1 -o '/[^ ]*_libretro_android\\.so' /proc/" + pid + "/maps 2>/dev/null", 1500);
         if (out != null && out.trim().endsWith(".so")) r.core = out.trim();
         Diag.log("core: " + (r.core != null ? r.core : "none") + " after " + (SystemClock.uptimeMillis() - t0) + " ms");

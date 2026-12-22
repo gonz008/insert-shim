@@ -8,7 +8,11 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.app.AlertDialog;
+import android.net.Uri;
+import android.text.InputType;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -22,6 +26,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private TextView status;
     private TextView log;
+    private EditText romsBox, mediaBox, aliasBox, emuBox;
 
     private static final String[][] PREVIEWS = {
             {"nes", "NES"}, {"snes", "SNES"}, {"gb", "Game Boy"}, {"gbc", "Game Boy Color"},
@@ -53,6 +58,7 @@ public class MainActivity extends Activity {
             return;
         }
 
+        ShimConfig.load(this);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -72,7 +78,7 @@ public class MainActivity extends Activity {
         col.addView(status);
 
         Button on = new Button(this);
-        on.setText("Turn on (uses root)");
+        on.setText("Turn on");
         on.setOnClickListener(v -> runSetup(true));
         col.addView(on);
 
@@ -98,6 +104,42 @@ public class MainActivity extends Activity {
         refresh.setText("Refresh log");
         refresh.setOnClickListener(v -> refreshStatus());
         col.addView(refresh);
+
+        TextView setHeading = new TextView(this);
+        setHeading.setText("Settings (your folders and systems)");
+        setHeading.setTextColor(Color.WHITE);
+        setHeading.setTextSize(18);
+        setHeading.setPadding(0, pad, 0, pad / 3);
+        col.addView(setHeading);
+        romsBox = box(col, "ROM folders, one per line. The system comes from each game's folder name (gba, snes, …).",
+                ShimConfig.foldersText(ShimConfig.romFolders));
+        mediaBox = box(col, "Artwork folders, one per line (Cocoon: Cocoon Data/downloaded_media).",
+                ShimConfig.foldersText(ShimConfig.mediaFolders));
+        aliasBox = box(col, "Extra folder names, one per line as  folder name = system  (e.g.  Game Boy Advance = gba).",
+                ShimConfig.mapText(ShimConfig.aliases));
+        emuBox = box(col, "Emulator per system, only for the old custom-player setup (e.g.  gba = retroarch:mgba,  psx = duckstation).",
+                ShimConfig.mapText(ShimConfig.emulators));
+        LinearLayout setRow1 = new LinearLayout(this);
+        setRow1.addView(small("Save settings", v -> saveSettings()));
+        setRow1.addView(small("Detect folders again", v -> {
+            String r = ShimConfig.detect(this);
+            ShimConfig.save(this);
+            romsBox.setText(ShimConfig.foldersText(ShimConfig.romFolders));
+            mediaBox.setText(ShimConfig.foldersText(ShimConfig.mediaFolders));
+            message("Folders detected", r + "\nTurn the watcher off and on to use them.");
+        }));
+        col.addView(setRow1);
+        LinearLayout setRow2 = new LinearLayout(this);
+        setRow2.addView(small("Export settings", v -> message("Export", ShimConfig.exportTo(this))));
+        setRow2.addView(small("Import settings", v -> {
+            String r = ShimConfig.importFrom(this);
+            romsBox.setText(ShimConfig.foldersText(ShimConfig.romFolders));
+            mediaBox.setText(ShimConfig.foldersText(ShimConfig.mediaFolders));
+            aliasBox.setText(ShimConfig.mapText(ShimConfig.aliases));
+            emuBox.setText(ShimConfig.mapText(ShimConfig.emulators));
+            message("Import", r);
+        }));
+        col.addView(setRow2);
 
         TextView previewHeading = new TextView(this);
         previewHeading.setText("Preview the animation");
@@ -125,6 +167,90 @@ public class MainActivity extends Activity {
         scroll.addView(col);
         setContentView(scroll);
         on.requestFocus();
+        if (ShimConfig.firstRun(this)) {
+            message("Welcome to Insert Shim", "Found on this device:\n\n" + ShimConfig.detect(this)
+                    + "\nCheck the Settings section (fix or add folders), then press Turn on. "
+                    + "Then launch any game from Cocoon: the animation should play, and the detection "
+                    + "log shows what was recognised.");
+            ShimConfig.save(this);
+            romsBox.setText(ShimConfig.foldersText(ShimConfig.romFolders));
+            mediaBox.setText(ShimConfig.foldersText(ShimConfig.mediaFolders));
+        }
+    }
+
+    private EditText box(LinearLayout col, String label, String value) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(0xFFCCCCD6);
+        t.setTextSize(13);
+        t.setPadding(0, 12, 0, 4);
+        col.addView(t);
+        EditText e = new EditText(this);
+        e.setText(value);
+        e.setTextColor(Color.WHITE);
+        e.setTextSize(13);
+        e.setTypeface(android.graphics.Typeface.MONOSPACE);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setMinLines(2);
+        col.addView(e);
+        return e;
+    }
+
+    private Button small(String text, android.view.View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void message(String title, String text) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("OK", null).show();
+    }
+
+    private void saveSettings() {
+        ShimConfig.romFolders = ShimConfig.parseFolders(romsBox.getText().toString());
+        ShimConfig.mediaFolders = ShimConfig.parseFolders(mediaBox.getText().toString());
+        java.util.Map<String, String> al = new java.util.LinkedHashMap<>(), em = new java.util.LinkedHashMap<>();
+        String bad = ShimConfig.parseMap(aliasBox.getText().toString(), al, false)
+                + ShimConfig.parseMap(emuBox.getText().toString(), em, true);
+        ShimConfig.aliases = al;
+        ShimConfig.emulators = em;
+        StringBuilder missing = new StringBuilder();
+        for (String f : ShimConfig.romFolders) if (!new java.io.File(f).isDirectory()) missing.append("  ").append(f).append('\n');
+        for (String f : ShimConfig.mediaFolders) if (!new java.io.File(f).isDirectory()) missing.append("  ").append(f).append('\n');
+        ShimConfig.save(this);
+        String msg = "Saved. Turn the watcher off and on to use the new folders.";
+        if (missing.length() > 0) msg += "\n\nThese folders don't exist (check the spelling):\n" + missing;
+        if (!bad.isEmpty()) msg += "\n\nLines skipped:\n" + bad;
+        message("Settings", msg);
+    }
+
+    /** No root: the user switches the service on in Android's Accessibility settings. */
+    private void noRootSetup() {
+        if (!Environment.isExternalStorageManager()) {
+            Toast.makeText(this, "First allow All files access for Insert Shim, then press Turn on again.", Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            }
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Turn on without root")
+                .setMessage("No root found, so switch Insert Shim on yourself:\n\n"
+                        + "1. Press Open settings, choose Insert Shim (it may be under Downloaded apps "
+                        + "or Installed apps) and turn it on.\n\n"
+                        + "2. If it's greyed out (\"Restricted setting\"): go to Settings > Apps > "
+                        + "Insert Shim, open the ⋮ menu at the top right, choose Allow restricted settings, "
+                        + "then try step 1 again.\n\n"
+                        + "Without root the cover goes up a moment later, so RetroArch's white start screen "
+                        + "may flash briefly. Everything else works the same.")
+                .setPositiveButton("Open settings", (d, w) ->
+                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     /** Turns the watcher on or off with root: file access plus the accessibility service. */
@@ -151,6 +277,15 @@ public class MainActivity extends Activity {
             String out = Root.run(script, 15000);
             boolean ok = out != null && out.contains("DONE");
             runOnUiThread(() -> {
+                if (!ok && enable) {
+                    noRootSetup();
+                    return;
+                }
+                if (!ok) {
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    Toast.makeText(this, "No root: switch Insert Shim off in Accessibility.", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 Toast.makeText(this, ok
                         ? (enable ? "Insert Shim is on. Launch a game from Cocoon." : "Insert Shim is off.")
                         : "Root wasn't granted. Allow Insert Shim in Magisk, then try again.",
@@ -173,6 +308,10 @@ public class MainActivity extends Activity {
         String ra = Launcher.installedRetroArch(pm);
         StringBuilder s = new StringBuilder();
         s.append("Insert Shim: ").append(on ? (WatchService.running ? "ON, watching for games" : "on (starting…)") : "OFF").append('\n');
+        if (on && WatchService.running) s.append("Mode: ").append(WatchService.noRoot
+                ? "no root (game starts seen from window changes)" : "root (fastest cover)").append('\n');
+        s.append("ROM folders: ").append(ShimConfig.romFolders.size()).append(", artwork folders: ")
+                .append(ShimConfig.mediaFolders.size()).append('\n');
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "not granted").append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
