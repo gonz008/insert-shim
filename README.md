@@ -4,9 +4,9 @@ A cartridge-insert animation for Android retro handhelds. When RetroArch (or Duc
 
 Made for the **Cocoon** launcher on a Retroid Pocket, but it watches the emulator rather than the launcher, so it can work with others (see *Daijishō* below).
 
-- Systems: NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Genesis / Mega Drive, Master System, Game Gear, Neo Geo, N64, DS, PlayStation, Dreamcast, PICO-8.
+- Systems: Atari 2600, Atari 7800, NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Genesis / Mega Drive, Master System, Game Gear, Sega CD, 32X, Saturn, Neo Geo, Neo Geo Pocket Color, TurboGrafx-16, Lynx, N64, Virtual Boy, DS, PlayStation, PSP, 3DO, Dreamcast, arcade, PICO-8.
 - All console and handheld drawings are original. No logos or trademarks are drawn.
-- **Root is recommended, not required.** See *Root or no root*.
+- **Root is strongly recommended.** It takes one Magisk prompt, and it's the better mode. Without root you need Android's accessibility switch — and some devices, **including the Retroid Classic, don't offer that switch at all**, leaving only a computer and ADB. See [No root: read this first](#no-root-read-this-first).
 
 ## Install
 
@@ -15,11 +15,39 @@ Made for the **Cocoon** launcher on a Retroid Pocket, but it watches the emulato
 3. The first time it opens, it looks for your ROM folders and artwork folders on internal storage and the SD card and shows what it found. Fix anything wrong in **Settings** (below).
 4. Press **Turn on**.
    - **Rooted:** tap **Grant** in Magisk's prompt. Done.
-   - **Not rooted:** it opens Android's **Accessibility** settings. Choose **Insert Shim** (it may be under *Downloaded apps* or *Installed apps*) and switch it on. If it's greyed out ("Restricted setting"), go to **Settings → Apps → Insert Shim → ⋮ (top right) → Allow restricted settings**, then try again. This is an Android 13+ rule for apps not installed from a store.
+   - **Not rooted:** allow **Display over other apps** when asked, then switch **Insert Shim** on in Android's **Accessibility** settings. If it's greyed out ("Restricted setting"), go to **Settings → Apps → Insert Shim → ⋮ (top right) → Allow restricted settings**, then try again — an Android 13+ rule for apps not installed from a store. **If Insert Shim isn't in that list at all, read [No root: read this first](#no-root-read-this-first) before going further.**
 5. In **Cocoon**, leave each system's default player as **RetroArch** (for example *RetroArch · Snes9x* for SNES). Insert Shim notices RetroArch starting by itself.
 6. Launch a game. The status line shows the mode, and the **detection log** shows what was recognised (system, game, art).
 
 Try the **Preview** buttons to see each system's animation without launching anything.
+
+## No root: read this first
+
+**On some devices no-root mode can't be switched on from the device at all. The Retroid Classic is one of them.**
+
+No-root mode needs Android's accessibility service switched on, and normally you do that in **Settings → Accessibility**, where installed apps are listed under a heading like *Downloaded apps*. Some builds — the Retroid Classic's among them — **have no such section**. Its Accessibility screen ends at *Accessibility shortcuts*, with nothing below it. There is no switch to find, nothing is greyed out, and no amount of scrolling helps. The service is declared correctly; the Settings app simply never offers it.
+
+When that happens there are two ways out.
+
+**Root (recommended).** Press **Turn on**, tap **Grant** in Magisk's prompt, and you're done in about five seconds. Root also gets you the better mode: the cover goes up before RetroArch draws anything, so there's no white flash, and the system is read from the loaded core.
+
+**A computer, over ADB.** Honestly: this is more work than rooting, and you have to redo it after a factory reset.
+
+1. Install the Android **platform-tools** on a computer (Google's SDK Platform Tools, a few hundred MB, or your package manager's `android-tools`).
+2. On the device: **Settings → System → Developer options → USB debugging** (tap *Build number* seven times first if Developer options isn't there). Wireless debugging works too, with the extra pairing step.
+3. Plug in, accept the **Allow USB debugging** prompt on the device.
+4. Run:
+
+   ```
+   adb shell settings put secure enabled_accessibility_services dev.retroclassic.insertshim/dev.retroclassic.insertshim.WatchService
+   adb shell settings put secure accessibility_enabled 1
+   ```
+
+   The first command **replaces** any accessibility service already switched on. On a fresh unit there usually isn't one; if there is, put both ids in, separated by a colon.
+
+The app's **Turn on → Use a computer** button shows these two commands with a copy button, so you don't have to type the component name.
+
+If you're setting up a unit to give away, root it. The ADB route leaves the owner unable to switch the shim off or on again by themselves.
 
 ## Root or no root
 
@@ -29,7 +57,7 @@ Try the **Preview** buttons to see each system's animation without launching any
 | When the cover goes up | Before RetroArch draws anything | A moment after RetroArch's window appears, so its white start screen can flash briefly |
 | New game vs. returning to a running game | Asks Android whether the emulator is running | A new game always opens its ROM file; returning to a game doesn't |
 | System when the ROM isn't seen | Read from the core RetroArch loaded | Unknown (the label shows the title only) |
-| Setup | One Magisk prompt | Switch it on in Accessibility settings |
+| Setup | One Magisk prompt | Switch it on in Accessibility settings — **where the device offers it**; some, including the Retroid Classic, don't, and then it's ADB from a computer |
 
 Insert Shim reads **no screen content** in either mode. Its accessibility service only listens for "a window changed" events from RetroArch and DuckStation.
 

@@ -287,7 +287,12 @@ public class MainActivity extends Activity {
                     + "settings, then try step 1 again.\n\n"
                     + "3. No Insert Shim anywhere in that list? Some builds, this Retroid "
                     + "included, don't list installed apps there at all, so there is no switch "
-                    + "to find. Use Enable with a computer instead: two ADB commands, no root.\n\n"
+                    + "to find and no amount of scrolling helps.\n\n"
+                    + "Then the quickest fix by far is to root the device: one Magisk prompt, "
+                    + "about five seconds, and you get the better mode as well (no white flash). "
+                    + "Failing that, Use a computer sets the same thing over ADB, but it needs "
+                    + "the platform-tools and USB debugging, and it has to be redone after a "
+                    + "factory reset.\n\n"
                     + "Come back here afterwards — this screen will say ON.";
 
     private void openAccessibilitySettings() {
@@ -336,15 +341,20 @@ public class MainActivity extends Activity {
     private void adbSetup() {
         new AlertDialog.Builder(this)
                 .setTitle("Enable with a computer")
-                .setMessage("This device's Accessibility screen has no list of installed apps, so "
-                        + "there's no switch to find. These two commands set exactly what that "
-                        + "switch would, and need no root:\n\n"
+                .setMessage("Worth saying first: rooting is less work than this. One Magisk "
+                        + "prompt against the setup below, and it gives the better mode too.\n\n"
+                        + "If you'd rather not root: this device's Accessibility screen has no "
+                        + "list of installed apps, so there's no switch to find. These two "
+                        + "commands set exactly what that switch would:\n\n"
                         + adbCommands() + "\n\n"
-                        + "On the device: Settings > System > Developer options > USB debugging "
-                        + "(or Wireless debugging). Then run the commands from a computer with "
-                        + "the Android platform-tools installed.\n\n"
-                        + "Note: the first command replaces any other accessibility service that "
-                        + "is already on. On a fresh unit there usually isn't one.")
+                        + "You need: the Android platform-tools on a computer, and USB debugging "
+                        + "on this device (Settings > System > Developer options; tap Build "
+                        + "number seven times if that menu isn't there). Plug in and accept the "
+                        + "Allow USB debugging prompt.\n\n"
+                        + "The first command replaces any other accessibility service already "
+                        + "on; on a fresh unit there usually isn't one. This has to be redone "
+                        + "after a factory reset, and whoever ends up with the device can't "
+                        + "switch the shim off and on again without a computer.")
                 .setPositiveButton("Copy commands", (d, w) -> {
                     try {
                         android.content.ClipboardManager cb = (android.content.ClipboardManager)
