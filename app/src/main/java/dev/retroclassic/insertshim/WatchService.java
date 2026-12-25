@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.io.BufferedReader;
@@ -55,6 +56,7 @@ public class WatchService extends AccessibilityService {
     private volatile Process logcat;
     private LaunchCover current;
     private RomWatch romWatch;
+    private KonamiWatch konami;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -63,6 +65,9 @@ public class WatchService extends AccessibilityService {
         Diag.init(this);
         ShimConfig.load(this);
         Diag.log("watcher started");
+        konami = new KonamiWatch(this);
+        // If the device just booted, show the boot message once Cocoon has had time to come up.
+        main.postDelayed(this::maybeShowBootMessage, 10_000);
         romWatch = new RomWatch();
         romWatch.start();
         Thread t = new Thread(() -> {
@@ -250,6 +255,25 @@ public class WatchService extends AccessibilityService {
         onEmulatorWindow(p.toString());
     }
 
+    /** Global cheat code (passed straight through so games keep every button). */
+    @Override public boolean onKeyEvent(KeyEvent event) {
+        if (konami != null) konami.onKey(event);
+        return false;
+    }
+
+    /** On a fresh boot only, show the boot message if it's turned on. */
+    private void maybeShowBootMessage() {
+        if (!ShimConfig.bootPending(this)) return;
+        ShimConfig.setBootPending(this, false);
+        if (!ShimConfig.bootEnabled(this)) return;
+        try {
+            startActivity(new Intent(this, BootMessageActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Diag.log("boot message shown");
+        } catch (Exception e) {
+            Diag.log("boot message failed: " + e);
+        }
+    }
+
     @Override public void onInterrupt() { }
 
     private void shutdown() {
@@ -262,6 +286,7 @@ public class WatchService extends AccessibilityService {
         main.post(() -> {
             if (current != null) current.end();
             current = null;
+            if (konami != null) { konami.destroy(); konami = null; }
         });
     }
 

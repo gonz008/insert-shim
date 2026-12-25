@@ -69,6 +69,11 @@ public class MainActivity extends Activity {
         heading.setText("Insert Shim");
         heading.setTextColor(Color.WHITE);
         heading.setTextSize(24);
+        // Hidden way in to the boot-message settings (the cheat code is the usual route).
+        heading.setOnLongClickListener(v -> {
+            startActivity(new Intent(this, BootSettingsActivity.class));
+            return true;
+        });
         col.addView(heading);
 
         status = new TextView(this);

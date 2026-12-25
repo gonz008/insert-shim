@@ -293,4 +293,36 @@ final class ShimConfig {
             return "Import failed: " + e.getMessage();
         }
     }
+
+    // ------------------------------------------------------------------ boot message (Konami-gated)
+
+    public static final int SIDE_LEFT = 0, SIDE_RIGHT = 1;
+    public static final int CROP_START = 0, CROP_CENTER = 1, CROP_END = 2;
+    /** The message is capped below 160 characters. */
+    public static final int MESSAGE_MAX = 159;
+
+    static boolean bootEnabled(Context c) { return prefs(c).getBoolean("boot_enabled", false); }
+    static void setBootEnabled(Context c, boolean v) { prefs(c).edit().putBoolean("boot_enabled", v).apply(); }
+
+    static String bootText(Context c) { return prefs(c).getString("boot_text", ""); }
+    static void setBootText(Context c, String s) {
+        if (s == null) s = "";
+        if (s.length() > MESSAGE_MAX) s = s.substring(0, MESSAGE_MAX);
+        prefs(c).edit().putString("boot_text", s).apply();
+    }
+
+    static int bootSide(Context c) { return prefs(c).getInt("boot_side", SIDE_LEFT); }
+    static void setBootSide(Context c, int v) { prefs(c).edit().putInt("boot_side", v).apply(); }
+
+    static int bootCrop(Context c) { return prefs(c).getInt("boot_crop", CROP_CENTER); }
+    static void setBootCrop(Context c, int v) { prefs(c).edit().putInt("boot_crop", v).apply(); }
+
+    /** The user's uploaded image, copied into app storage. Absent = use the bundled default. */
+    static File bootImageFile(Context c) { return new File(c.getFilesDir(), "boot_image"); }
+    static boolean hasBootImage(Context c) { File f = bootImageFile(c); return f.exists() && f.length() > 0; }
+    static void clearBootImage(Context c) { bootImageFile(c).delete(); }
+
+    /** Set by BootReceiver on BOOT_COMPLETED, read (and cleared) by the watcher once Cocoon is up. */
+    static boolean bootPending(Context c) { return prefs(c).getBoolean("boot_pending", false); }
+    static void setBootPending(Context c, boolean v) { prefs(c).edit().putBoolean("boot_pending", v).apply(); }
 }
