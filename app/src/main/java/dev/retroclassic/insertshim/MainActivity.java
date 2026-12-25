@@ -94,6 +94,11 @@ public class MainActivity extends Activity {
         off.setOnClickListener(v -> runSetup(false));
         col.addView(off);
 
+        Button inputTest = new Button(this);
+        inputTest.setText("Input test (what the pad sends)");
+        inputTest.setOnClickListener(v -> startActivity(new Intent(this, InputTestActivity.class)));
+        col.addView(inputTest);
+
         TextView setHeading = new TextView(this);
         setHeading.setText("Settings (your folders and systems)");
         setHeading.setTextColor(Color.WHITE);

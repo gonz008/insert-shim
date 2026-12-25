@@ -44,6 +44,11 @@
             android:theme="@style/Insert" />
 
         <activity
+            android:name=".InputTestActivity"
+            android:exported="false"
+            android:label="Input test"
+            android:theme="@style/Shim" />
+        <activity
             android:name=".BootSettingsActivity"
             android:exported="false"
             android:label="Boot message"
