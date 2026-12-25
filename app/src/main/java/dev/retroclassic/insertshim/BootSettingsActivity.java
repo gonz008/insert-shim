@@ -32,8 +32,10 @@ import java.io.InputStream;
 public class BootSettingsActivity extends Activity {
 
     private static final int REQ_IMAGE = 71;
-    private TextView counter, headCounter, imageState;
-    private ImageView preview;
+    private TextView counter, headCounter;
+    private ImageView[] previews;
+    private TextView[] states;
+    private int pickingFor;
     private Button sideBtn, cropBtn;
 
     @Override protected void onCreate(Bundle b) {
@@ -64,13 +66,6 @@ public class BootSettingsActivity extends Activity {
         col.addView(wake);
         col.addView(note("Debug helper: with the message on, it also plays each time the screen wakes. Turn off before gifting."));
 
-        final Switch kdbg = new Switch(this);
-        kdbg.setText("  Cheat-code key readout (debug)");
-        kdbg.setTextColor(Color.WHITE);
-        kdbg.setChecked(ShimConfig.konamiDebug(this));
-        kdbg.setOnCheckedChangeListener((v, on) -> ShimConfig.setKonamiDebug(this, on));
-        col.addView(kdbg);
-        col.addView(note("Flashes each button's key code at the bottom of the screen while pressing, so we can see what the pad actually sends. Turn off before gifting."));
 
         // headline
         col.addView(title("Headline", 16));
@@ -120,27 +115,33 @@ public class BootSettingsActivity extends Activity {
             }
         });
 
-        // picture
-        col.addView(title("Picture", 16));
-        preview = new ImageView(this);
-        preview.setAdjustViewBounds(true);
-        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160));
-        preview.setLayoutParams(pv);
-        preview.setBackgroundColor(0xFF15171C);
-        col.addView(preview);
-        imageState = note("");
-        col.addView(imageState);
-        LinearLayout picRow = new LinearLayout(this);
-        picRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button choose = button("Choose image", v -> pickImage());
-        Button useDefault = button("Use default", v -> {
-            ShimConfig.clearBootImage(this);
-            refreshPreview();
-        });
-        picRow.addView(choose, rowItem());
-        picRow.addView(useDefault, rowItem());
-        col.addView(picRow);
+        // one picture per page of the welcome run
+        col.addView(title("Pictures", 16));
+        col.addView(note("Each page of the welcome run has its own picture. Leave one alone to use "
+                + "the built-in artwork."));
+        previews = new ImageView[ShimConfig.PAGE_KEYS.length];
+        states = new TextView[ShimConfig.PAGE_KEYS.length];
+        for (int i = 0; i < ShimConfig.PAGE_KEYS.length; i++) {
+            final int idx = i;
+            col.addView(title(ShimConfig.PAGE_NAMES[i], 14));
+            ImageView iv = new ImageView(this);
+            iv.setAdjustViewBounds(true);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
+            iv.setBackgroundColor(0xFF15171C);
+            col.addView(iv);
+            previews[i] = iv;
+            states[i] = note("");
+            col.addView(states[i]);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.addView(button("Choose", v -> pickImage(idx)), rowItem());
+            row.addView(button("Use default", v -> {
+                ShimConfig.clearPageImage(this, ShimConfig.PAGE_KEYS[idx]);
+                refreshPreview();
+            }), rowItem());
+            col.addView(row);
+        }
 
         // side + crop
         sideBtn = button("", v -> {
@@ -158,10 +159,31 @@ public class BootSettingsActivity extends Activity {
         refreshSide();
         refreshCrop();
 
-        // preview + done
+        // placeholder: where to tell the home server a new owner joined
+        col.addView(title("Invite endpoint (not wired up yet)", 16));
+        final EditText hook = new EditText(this);
+        hook.setTextColor(Color.WHITE);
+        hook.setHint("https://… leave empty for now");
+        hook.setHintTextColor(0x66FFFFFF);
+        hook.setSingleLine(true);
+        hook.setText(ShimConfig.inviteHook(this));
+        col.addView(hook);
+        hook.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable s) { ShimConfig.setInviteHook(BootSettingsActivity.this, s.toString()); }
+        });
+        col.addView(note("Placeholder. Nothing is sent yet; the server side still has to be built."));
+
+        // replay + preview + done
         col.addView(space(16));
-        col.addView(button("Preview boot message", v ->
-                startActivity(new Intent(this, BootMessageActivity.class))));
+        col.addView(button("Play the welcome run again at next boot", v -> {
+            ShimConfig.setWelcomeSeen(this, false);
+            ShimConfig.setBootEnabled(this, true);
+            Toast.makeText(this, "It will play on the next boot.", Toast.LENGTH_SHORT).show();
+        }));
+        col.addView(button("Preview the welcome run", v ->
+                startActivity(new Intent(this, WelcomeActivity.class))));
         col.addView(button("Done", v -> finish()));
 
         refreshPreview();
@@ -183,20 +205,28 @@ public class BootSettingsActivity extends Activity {
         cropBtn.setText("Crop:  " + s);
     }
 
+    private static final int[] DEFAULT_ART = {
+            R.drawable.boot_default, R.drawable.wifi_default,
+            R.drawable.tailscale_default, R.drawable.store_default};
+
     private void refreshPreview() {
-        if (ShimConfig.hasBootImage(this)) {
-            preview.setImageBitmap(BitmapFactory.decodeFile(ShimConfig.bootImageFile(this).getPath()));
-            imageState.setText("Using your uploaded image.");
-        } else {
-            preview.setImageResource(R.drawable.boot_default);
-            imageState.setText("Using the built-in default. Choose an image to replace it.");
+        for (int i = 0; i < ShimConfig.PAGE_KEYS.length; i++) {
+            String key = ShimConfig.PAGE_KEYS[i];
+            if (ShimConfig.hasPageImage(this, key)) {
+                previews[i].setImageBitmap(BitmapFactory.decodeFile(ShimConfig.pageImage(this, key).getPath()));
+                states[i].setText("Your own picture.");
+            } else {
+                previews[i].setImageResource(DEFAULT_ART[i]);
+                states[i].setText("Built-in artwork.");
+            }
         }
     }
 
-    private void pickImage() {
+    private void pickImage(int idx) {
+        pickingFor = idx;
         Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
         try {
-            startActivityForResult(Intent.createChooser(i, "Pick a boot image"), REQ_IMAGE);
+            startActivityForResult(Intent.createChooser(i, "Pick a picture"), REQ_IMAGE);
         } catch (Exception e) {
             Toast.makeText(this, "No image picker found", Toast.LENGTH_SHORT).show();
         }
@@ -206,8 +236,9 @@ public class BootSettingsActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req != REQ_IMAGE || res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        final String key = ShimConfig.PAGE_KEYS[Math.max(0, Math.min(pickingFor, ShimConfig.PAGE_KEYS.length - 1))];
         try (InputStream in = getContentResolver().openInputStream(uri);
-             FileOutputStream out = new FileOutputStream(ShimConfig.bootImageFile(this))) {
+             FileOutputStream out = new FileOutputStream(ShimConfig.pageImage(this, key))) {
             byte[] buf = new byte[8192];
             int n;
             long total = 0;
@@ -218,12 +249,12 @@ public class BootSettingsActivity extends Activity {
             }
         } catch (Exception e) {
             Toast.makeText(this, "Couldn't read that image", Toast.LENGTH_SHORT).show();
-            ShimConfig.clearBootImage(this);
+            ShimConfig.clearPageImage(this, key);
         }
         // reject anything that didn't decode as an image
-        if (ShimConfig.hasBootImage(this)
-                && BitmapFactory.decodeFile(ShimConfig.bootImageFile(this).getPath()) == null) {
-            ShimConfig.clearBootImage(this);
+        if (ShimConfig.hasPageImage(this, key)
+                && BitmapFactory.decodeFile(ShimConfig.pageImage(this, key).getPath()) == null) {
+            ShimConfig.clearPageImage(this, key);
             Toast.makeText(this, "That file isn't a usable image", Toast.LENGTH_SHORT).show();
         }
         refreshPreview();

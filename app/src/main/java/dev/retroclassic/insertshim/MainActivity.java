@@ -25,7 +25,6 @@ import android.widget.Toast;
  */
 public class MainActivity extends Activity {
     private TextView status;
-    private TextView log;
     private EditText romsBox, mediaBox, aliasBox, emuBox;
 
     private static final String[][] PREVIEWS = {
@@ -95,24 +94,6 @@ public class MainActivity extends Activity {
         off.setOnClickListener(v -> runSetup(false));
         col.addView(off);
 
-        TextView logHeading = new TextView(this);
-        logHeading.setText("Detection log (newest at the bottom)");
-        logHeading.setTextColor(Color.WHITE);
-        logHeading.setTextSize(18);
-        logHeading.setPadding(0, pad, 0, pad / 3);
-        col.addView(logHeading);
-
-        log = new TextView(this);
-        log.setTextColor(0xFFB8E0B8);
-        log.setTextSize(11);
-        log.setTypeface(android.graphics.Typeface.MONOSPACE);
-        col.addView(log);
-
-        Button refresh = new Button(this);
-        refresh.setText("Refresh log");
-        refresh.setOnClickListener(v -> refreshStatus());
-        col.addView(refresh);
-
         TextView setHeading = new TextView(this);
         setHeading.setText("Settings (your folders and systems)");
         setHeading.setTextColor(Color.WHITE);
@@ -178,8 +159,7 @@ public class MainActivity extends Activity {
         if (ShimConfig.firstRun(this)) {
             message("Welcome to Insert Shim", "Found on this device:\n\n" + ShimConfig.detect(this)
                     + "\nCheck the Settings section (fix or add folders), then press Turn on. "
-                    + "Then launch any game from Cocoon: the animation should play, and the detection "
-                    + "log shows what was recognised.");
+                    + "Then launch any game from Cocoon and the animation should play.");
             ShimConfig.save(this);
             romsBox.setText(ShimConfig.foldersText(ShimConfig.romFolders));
             mediaBox.setText(ShimConfig.foldersText(ShimConfig.mediaFolders));
@@ -448,9 +428,6 @@ public class MainActivity extends Activity {
                 .append(ShimConfig.mediaFolders.size()).append('\n');
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "not granted").append('\n');
         s.append("Display over other apps: ").append(Settings.canDrawOverlays(this) ? "allowed" : "NOT allowed").append('\n');
-        if (on) s.append("Cheat code: key filtering ")
-                .append(WatchService.keyFilter ? "granted" : "NOT granted — turn the service off and on")
-                .append(", keys seen: ").append(WatchService.keysSeen).append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
         if (!on) s.append("\nTo switch it on without root:\n").append(ACCESSIBILITY_STEPS).append('\n');
@@ -458,6 +435,5 @@ public class MainActivity extends Activity {
                 + "(for example RetroArch · Snes9x for SNES). Insert Shim plays the animation by itself "
                 + "whenever RetroArch starts a game. Returning to a running game skips it.");
         status.setText(s);
-        if (log != null) log.setText(Diag.tail(this, 30));
     }
 }

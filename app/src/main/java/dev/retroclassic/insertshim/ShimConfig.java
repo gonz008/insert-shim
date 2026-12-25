@@ -294,12 +294,36 @@ final class ShimConfig {
         }
     }
 
-    // ------------------------------------------------------------------ boot message (Konami-gated)
+    // ------------------------------------------------------------------ welcome flow
 
     public static final int SIDE_LEFT = 0, SIDE_RIGHT = 1;
     public static final int CROP_START = 0, CROP_CENTER = 1, CROP_END = 2;
     /** The message is capped below 160 characters. */
     public static final int MESSAGE_MAX = 159;
+
+    /** The welcome pages, in order. "welcome" keeps the original file name. */
+    public static final String[] PAGE_KEYS = {"welcome", "wifi", "tailscale", "store"};
+    public static final String[] PAGE_NAMES = {"Welcome message", "Wi-Fi", "Private network", "Store sign-in"};
+
+    /** Where a page's own picture lives, if the owner chose one. */
+    static File pageImage(Context c, String key) {
+        return new File(c.getFilesDir(), "welcome".equals(key) ? "boot_image" : "page_" + key);
+    }
+    static boolean hasPageImage(Context c, String key) { return pageImage(c, key).exists(); }
+    static void clearPageImage(Context c, String key) {
+        File f = pageImage(c, key);
+        if (f.exists()) f.delete();
+    }
+
+    /** Set once the welcome run has been seen, so it doesn't play again. */
+    static boolean welcomeSeen(Context c) { return prefs(c).getBoolean("welcome_seen", false); }
+    static void setWelcomeSeen(Context c, boolean v) { prefs(c).edit().putBoolean("welcome_seen", v).apply(); }
+
+    /** Placeholder: where to tell the home server that a new owner joined the private network. */
+    static String inviteHook(Context c) { return prefs(c).getString("invite_hook", ""); }
+    static void setInviteHook(Context c, String s) {
+        prefs(c).edit().putString("invite_hook", s == null ? "" : s.trim()).apply();
+    }
 
     static boolean bootEnabled(Context c) { return prefs(c).getBoolean("boot_enabled", false); }
     static void setBootEnabled(Context c, boolean v) { prefs(c).edit().putBoolean("boot_enabled", v).apply(); }
@@ -307,10 +331,6 @@ final class ShimConfig {
     /** Debug: also show the boot message when the screen wakes (power button), not just on boot. */
     static boolean bootOnWake(Context c) { return prefs(c).getBoolean("boot_on_wake", false); }
     static void setBootOnWake(Context c, boolean v) { prefs(c).edit().putBoolean("boot_on_wake", v).apply(); }
-
-    /** Debug: flash every key code the cheat-code watcher receives, to check the buttons' codes. */
-    static boolean konamiDebug(Context c) { return prefs(c).getBoolean("konami_debug", false); }
-    static void setKonamiDebug(Context c, boolean v) { prefs(c).edit().putBoolean("konami_debug", v).apply(); }
 
     /** The headline above the message, bigger and bold. */
     public static final int TITLE_MAX = 30;

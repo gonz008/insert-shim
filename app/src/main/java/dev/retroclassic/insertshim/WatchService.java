@@ -8,7 +8,6 @@ import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 import java.io.BufferedReader;
@@ -59,31 +58,17 @@ public class WatchService extends AccessibilityService {
     private volatile Process logcat;
     private LaunchCover current;
     private RomWatch romWatch;
-    private KonamiWatch konami;
     private BroadcastReceiver screenReceiver;
     private long lastBootShow;
     private boolean waitingForUnlock;
 
-    /** Whether Android actually granted key filtering, and how many keys we've been handed. */
-    static boolean keyFilter;
-    static int keysSeen;
-
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
-        try {
-            android.accessibilityservice.AccessibilityServiceInfo si = getServiceInfo();
-            keyFilter = si != null && (si.flags
-                    & android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
-            Diag.log("key filtering " + (keyFilter ? "granted" : "NOT granted"));
-        } catch (Exception e) {
-            Diag.log("key filtering unknown: " + e);
-        }
         running = true;
         stopping = false;
         Diag.init(this);
         ShimConfig.load(this);
         Diag.log("watcher started");
-        konami = new KonamiWatch(this);
         // If the device just booted, show the boot message once Cocoon has had time to come up.
         main.postDelayed(this::maybeShowBootMessage, 10_000);
         // Debug option: also show it each time the screen wakes. The lock screen sits on top of
@@ -289,18 +274,11 @@ public class WatchService extends AccessibilityService {
         onEmulatorWindow(p.toString());
     }
 
-    /** Global cheat code. Keys pass through until the banner is up, then the combo keys are
-     *  swallowed so they can't nudge or back out of whatever is on screen. */
-    @Override public boolean onKeyEvent(KeyEvent event) {
-        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN) keysSeen++;
-        return konami != null && konami.onKey(event);
-    }
-
     /** On a fresh boot only, show the boot message if it's turned on. */
     private void maybeShowBootMessage() {
         if (!ShimConfig.bootPending(this)) return;
         ShimConfig.setBootPending(this, false);
-        if (!ShimConfig.bootEnabled(this)) return;
+        if (!ShimConfig.bootEnabled(this) || ShimConfig.welcomeSeen(this)) return;  // once only
         if (locked()) { waitingForUnlock = true; return; }   // wait for the swipe
         showBootMessage("boot");
     }
@@ -335,7 +313,7 @@ public class WatchService extends AccessibilityService {
         if (now - lastBootShow < 4000) return;   // don't stack up
         lastBootShow = now;
         try {
-            startActivity(new Intent(this, BootMessageActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(new Intent(this, WelcomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             Diag.log("boot message shown (" + why + ")");
         } catch (Exception e) {
             Diag.log("boot message failed: " + e);
@@ -358,7 +336,6 @@ public class WatchService extends AccessibilityService {
         main.post(() -> {
             if (current != null) current.end();
             current = null;
-            if (konami != null) { konami.destroy(); konami = null; }
         });
     }
 
