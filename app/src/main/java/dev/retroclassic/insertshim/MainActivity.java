@@ -35,6 +35,9 @@ public class MainActivity extends Activity {
             {"pico8", "PICO-8"},
     };
 
+    /** Set once we've sent the user to Accessibility, so we can check on the way back. */
+    private boolean askedAccessibility;
+
     private String serviceId() {
         return getPackageName() + "/" + WatchService.class.getName();
     }
@@ -242,20 +245,63 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        askedAccessibility = true;
         new AlertDialog.Builder(this)
                 .setTitle("Turn on without root")
-                .setMessage("No root found, so switch Insert Shim on yourself:\n\n"
-                        + "1. Press Open settings, choose Insert Shim (it may be under Downloaded apps "
-                        + "or Installed apps) and turn it on.\n\n"
-                        + "2. If it's greyed out (\"Restricted setting\"): go to Settings > Apps > "
-                        + "Insert Shim, open the ⋮ menu at the top right, choose Allow restricted settings, "
-                        + "then try step 1 again.\n\n"
-                        + "Without root the cover goes up a moment later, so RetroArch's white start screen "
-                        + "may flash briefly. Everything else works the same.")
-                .setPositiveButton("Open settings", (d, w) ->
-                        startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setMessage(ACCESSIBILITY_STEPS
+                        + "\n\nWithout root the cover goes up a moment later, so RetroArch's white start "
+                        + "screen may flash briefly. Everything else works the same.")
+                .setPositiveButton("Open settings", (d, w) -> openAccessibilitySettings())
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    /** The steps, written for what Android actually shows; also kept on the main screen while it's off. */
+    static final String ACCESSIBILITY_STEPS =
+            "1. On the Accessibility screen, scroll down past Display and Interaction controls to "
+                    + "Downloaded apps (it may be called Installed apps or Downloaded services).\n\n"
+                    + "2. Tap Insert Shim, then turn on the switch at the top (\"Use Insert Shim\").\n\n"
+                    + "3. Tap Allow on the permission box.\n\n"
+                    + "4. If the switch is greyed out and says \"Restricted setting\": go back to "
+                    + "Settings > Apps > Insert Shim, open the ⋮ menu at the top right, tap "
+                    + "Allow restricted settings, then do steps 1–3 again.\n\n"
+                    + "Come back here afterwards — this screen will say ON.";
+
+    private void openAccessibilitySettings() {
+        openAccessibilitySettings("Turn on the switch at the top, then tap Allow.");
+    }
+
+    /** Opens the Insert Shim entry itself where Android allows it, not just the Accessibility list. */
+    private void openAccessibilitySettings(String hint) {
+        android.content.ComponentName svc =
+                new android.content.ComponentName(this, WatchService.class);
+        // Newer Android can open the one service's own page, where the switch is right at the top.
+        // Literal keys, so this still builds whatever the SDK calls the constants.
+        try {
+            Bundle a = new Bundle();
+            a.putString(":settings:fragment_args_key", svc.flattenToString());
+            Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, svc.flattenToString())
+                    .putExtra(":settings:fragment_args_key", svc.flattenToString())
+                    .putExtra(":settings:show_fragment_args", a);
+            startActivity(i);
+            Toast.makeText(this, hint, Toast.LENGTH_LONG).show();
+            return;
+        } catch (Exception ignored) {
+        }
+        // Otherwise the list, asking Settings to scroll to and highlight our row.
+        try {
+            Bundle args = new Bundle();
+            args.putString(":settings:fragment_args_key", svc.flattenToString());
+            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .putExtra(":settings:fragment_args_key", svc.flattenToString())
+                    .putExtra(":settings:show_fragment_args", args);
+            startActivity(i);
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        }
+        Toast.makeText(this, "Scroll down to Downloaded apps, tap Insert Shim, turn it on.",
+                Toast.LENGTH_LONG).show();
     }
 
     /** Turns the watcher on or off with root: file access plus the accessibility service. */
@@ -287,8 +333,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (!ok) {
-                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                    Toast.makeText(this, "No root: switch Insert Shim off in Accessibility.", Toast.LENGTH_LONG).show();
+                    openAccessibilitySettings("Turn the switch off to stop Insert Shim.");
                     return;
                 }
                 Toast.makeText(this, ok
@@ -303,13 +348,31 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         refreshStatus();
+        // Came back from Accessibility without switching it on: say so plainly and offer another go.
+        if (askedAccessibility && !serviceEnabled()) {
+            askedAccessibility = false;
+            new AlertDialog.Builder(this)
+                    .setTitle("Not on yet")
+                    .setMessage("Insert Shim still isn't switched on in Accessibility.\n\n"
+                            + ACCESSIBILITY_STEPS)
+                    .setPositiveButton("Try again", (d, w) -> openAccessibilitySettings())
+                    .setNegativeButton("Later", null)
+                    .show();
+        } else if (askedAccessibility) {
+            askedAccessibility = false;
+            Toast.makeText(this, "Insert Shim is on.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean serviceEnabled() {
+        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return enabled != null && enabled.contains(serviceId());
     }
 
     private void refreshStatus() {
         if (status == null) return;
         PackageManager pm = getPackageManager();
-        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        boolean on = enabled != null && enabled.contains(serviceId());
+        boolean on = serviceEnabled();
         String ra = Launcher.installedRetroArch(pm);
         StringBuilder s = new StringBuilder();
         s.append("Insert Shim: ").append(on ? (WatchService.running ? "ON, watching for games" : "on (starting…)") : "OFF").append('\n');
@@ -320,6 +383,7 @@ public class MainActivity extends Activity {
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "not granted").append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
+        if (!on) s.append("\nTo switch it on without root:\n").append(ACCESSIBILITY_STEPS).append('\n');
         s.append("\nSetup: in Cocoon, set each system's Default player back to RetroArch "
                 + "(for example RetroArch · Snes9x for SNES). Insert Shim plays the animation by itself "
                 + "whenever RetroArch starts a game. Returning to a running game skips it.");
