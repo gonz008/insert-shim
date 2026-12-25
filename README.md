@@ -44,7 +44,7 @@ Without the secrets, the workflow still builds a test APK (under the run's *Arti
 
 ## 2. Install it on the Retroid
 
-1. **Obtainium → Add App →** your repo's URL. Because the repo is private, add a GitHub personal access token in Obtainium's GitHub source settings (read-only access to that repo is enough).
+1. **Obtainium → Add App →** your repo's URL. A public repo needs no token; for a private one, add a read-only GitHub personal access token in Obtainium's GitHub source settings.
 2. Open **Insert Shim** once and press **Grant all files access**. It needs this to read box art and to pass PlayStation and PICO-8 games along.
 3. Try the **Preview** buttons to see each system's animation.
 

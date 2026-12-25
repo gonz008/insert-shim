@@ -76,7 +76,7 @@ def main():
     import wave
     with wave.open('/tmp/preview/anim_sound.wav', 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm.tobytes())
-    out = '/home/claude/apk/GBA insert animation.mp4'
+    out = 'GBA insert animation.mp4'
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', f'{OUT}/f%04d.png',
                     '-i', '/tmp/preview/anim_sound.wav', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18',
                     '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-shortest', out], check=True)
