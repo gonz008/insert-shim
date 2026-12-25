@@ -319,6 +319,20 @@ final class ShimConfig {
     static boolean welcomeSeen(Context c) { return prefs(c).getBoolean("welcome_seen", false); }
     static void setWelcomeSeen(Context c, boolean v) { prefs(c).edit().putBoolean("welcome_seen", v).apply(); }
 
+    /**
+     * The private-network step is the one that matters: until it's done, the page comes back every
+     * time the console wakes on Wi-Fi. Only the owner's settings can call it off.
+     */
+    static boolean tailscaleRequired(Context c) { return prefs(c).getBoolean("ts_required", true); }
+    static void setTailscaleRequired(Context c, boolean v) { prefs(c).edit().putBoolean("ts_required", v).apply(); }
+
+    static boolean tailscaleDone(Context c) { return prefs(c).getBoolean("ts_done", false); }
+    static void setTailscaleDone(Context c, boolean v) { prefs(c).edit().putBoolean("ts_done", v).apply(); }
+
+    /** Set once the invite has actually been sent, so it only goes out once. */
+    static boolean inviteSent(Context c) { return prefs(c).getBoolean("invite_sent", false); }
+    static void setInviteSent(Context c, boolean v) { prefs(c).edit().putBoolean("invite_sent", v).apply(); }
+
     /** Placeholder: where to tell the home server that a new owner joined the private network. */
     static String inviteHook(Context c) { return prefs(c).getString("invite_hook", ""); }
     static void setInviteHook(Context c, String s) {

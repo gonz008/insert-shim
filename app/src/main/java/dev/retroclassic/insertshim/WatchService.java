@@ -294,8 +294,37 @@ public class WatchService extends AccessibilityService {
     private void onUnlocked() {
         boolean held = waitingForUnlock;
         waitingForUnlock = false;
-        if (!ShimConfig.bootEnabled(this)) return;
-        if (held || ShimConfig.bootOnWake(this)) showBootMessage("unlock");
+        if (ShimConfig.bootEnabled(this) && (held || ShimConfig.bootOnWake(this))) {
+            showBootMessage("unlock");
+            return;
+        }
+        main.postDelayed(this::nagTailscale, 2500);   // give Wi-Fi a moment to come back
+    }
+
+    /**
+     * The private-network step is the one that matters, so until it's done the page comes back
+     * every time the console wakes with Wi-Fi. Only the owner's settings can call it off.
+     */
+    private void nagTailscale() {
+        if (!ShimConfig.tailscaleRequired(this)) return;
+        if (Tailscale.isUp()) {                       // joined: stop asking, and let the invite go
+            ShimConfig.setTailscaleDone(this, true);
+            Invite.maybeSend(this);
+            return;
+        }
+        if (ShimConfig.tailscaleDone(this)) return;
+        if (!Tailscale.onWifi(this)) return;           // no point asking with no connection
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBootShow < 4000) return;
+        lastBootShow = now;
+        try {
+            startActivity(new Intent(this, WelcomeActivity.class)
+                    .putExtra(WelcomeActivity.EXTRA_ONLY, "tailscale")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Diag.log("private network: asked again on wake");
+        } catch (Exception e) {
+            Diag.log("private network prompt failed: " + e);
+        }
     }
 
     private boolean locked() {

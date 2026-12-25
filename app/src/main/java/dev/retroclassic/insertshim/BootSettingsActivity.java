@@ -159,6 +159,18 @@ public class BootSettingsActivity extends Activity {
         refreshSide();
         refreshCrop();
 
+        // the private-network step
+        col.addView(title("Private network", 16));
+        final Switch tsReq = new Switch(this);
+        tsReq.setText("  Keep asking until it's joined");
+        tsReq.setTextColor(Color.WHITE);
+        tsReq.setChecked(ShimConfig.tailscaleRequired(this));
+        tsReq.setOnCheckedChangeListener((v, on) -> ShimConfig.setTailscaleRequired(this, on));
+        col.addView(tsReq);
+        col.addView(note("While this is on and the console isn't on the tailnet, that page opens "
+                + "every time it wakes on Wi-Fi. This switch is the only way to stop it."));
+        col.addView(note(Tailscale.isUp() ? "Status: joined." : "Status: not joined yet."));
+
         // placeholder: where to tell the home server a new owner joined
         col.addView(title("Invite endpoint (not wired up yet)", 16));
         final EditText hook = new EditText(this);

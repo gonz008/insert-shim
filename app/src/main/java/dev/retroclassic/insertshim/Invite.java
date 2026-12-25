@@ -18,11 +18,25 @@ final class Invite {
     private Invite() { }
 
     static void request(Context c) {
+        maybeSend(c);
+    }
+
+    /**
+     * Called once the console is actually on the tailnet. That's the moment the server becomes
+     * reachable at its own tailnet address, so no port has to be open to the internet: the console
+     * dials out, from inside the network, to a machine only the network can see.
+     */
+    static void maybeSend(Context c) {
+        if (ShimConfig.inviteSent(c)) return;
         String hook = ShimConfig.inviteHook(c);
         if (hook == null || hook.trim().isEmpty()) {
-            Diag.log("invite: no endpoint set, nothing sent (placeholder)");
+            Diag.log("invite: on the tailnet, but no endpoint set (placeholder)");
             return;
         }
-        Diag.log("invite: endpoint set but sending isn't built yet: " + hook);
+        if (!Tailscale.isUp()) {
+            Diag.log("invite: not on the tailnet yet, holding off");
+            return;
+        }
+        Diag.log("invite: ready to send to " + hook + " — sending isn't built yet (placeholder)");
     }
 }

@@ -36,19 +36,49 @@ public class WelcomeActivity extends Activity {
         }
     }
 
+    /** Open on one page only — used when the private-network step keeps coming back. */
+    static final String EXTRA_ONLY = "only_page";
+    private static final long HOLD_MS = 5000;   // hold A this long to skip
+
     private final List<Page> pages = new ArrayList<>();
     private WelcomePageView view;
     private int at;
     private long downAt;
-    private boolean finished;
+    private boolean holding, finished, nagMode;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable tick = this::onHoldTick;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         buildPages();
+        String only = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_ONLY);
+        if (only != null) {
+            nagMode = true;
+            for (int i = 0; i < pages.size(); i++) {
+                if (pages.get(i).imageKey.equals(only)) { at = i; break; }
+            }
+        }
         view = new WelcomePageView(this);
         setContentView(view);
         show();
-        Cocoon.hold(this);           // keep the launcher's film until we're done
+        if (!nagMode) Cocoon.hold(this);   // keep the launcher's film until we're done
+    }
+
+    /** While A is held, fill the Skip chip; at the end of the hold, skip. */
+    private void onHoldTick() {
+        if (!holding) return;
+        float p = (android.os.SystemClock.uptimeMillis() - downAt) / (float) HOLD_MS;
+        view.skipProgress = Math.min(1f, p);
+        view.invalidate();
+        if (p >= 1f) { holding = false; done(); return; }
+        ui.postDelayed(tick, 40);
+    }
+
+    private void stopHold() {
+        holding = false;
+        ui.removeCallbacks(tick);
+        view.skipProgress = 0f;
+        view.invalidate();
     }
 
     private void buildPages() {
@@ -109,20 +139,36 @@ public class WelcomeActivity extends Activity {
     }
 
     private void next() {
+        if (nagMode) { done(); return; }
         if (at + 1 < pages.size()) { at++; show(); } else done();
     }
 
     private void back() {
+        if (nagMode) { done(); return; }
         if (at > 0) { at--; show(); } else done();
     }
 
     private void done() {
         if (finished) return;
         finished = true;
-        ShimConfig.setWelcomeSeen(this, true);
-        Cocoon.release(this);        // now let the launcher come up and play its film
+        if (!nagMode) {
+            ShimConfig.setWelcomeSeen(this, true);
+            Cocoon.release(this);    // now let the launcher come up and play its film
+        }
         finish();
         overridePendingTransition(0, android.R.anim.fade_out);
+    }
+
+    /** Coming back from the Tailscale app: if it worked, record it and let the invite go out. */
+    @Override protected void onResume() {
+        super.onResume();
+        stopHold();
+        if (Tailscale.isUp()) {
+            ShimConfig.setTailscaleDone(this, true);
+            Invite.maybeSend(this);
+            if (nagMode) { done(); return; }
+        }
+        show();
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -137,16 +183,25 @@ public class WelcomeActivity extends Activity {
         return true;
     }
 
+    private static boolean isAccept(int code) {
+        return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_A
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                || code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_BUTTON_START;
+    }
+
     @Override public boolean onKeyDown(int code, KeyEvent e) {
-        if (e.getRepeatCount() == 0) downAt = android.os.SystemClock.uptimeMillis();
-        // holding any button for a moment skips the whole run
-        if (android.os.SystemClock.uptimeMillis() - downAt > 1000) { done(); return true; }
+        if (isAccept(code) && e.getRepeatCount() == 0 && !holding) {
+            holding = true;
+            downAt = android.os.SystemClock.uptimeMillis();
+            ui.postDelayed(tick, 40);
+        }
         return true;
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
-        boolean held = android.os.SystemClock.uptimeMillis() - downAt > 1000;
-        if (held) { done(); return true; }
+        boolean wasHolding = holding;
+        stopHold();
+        if (finished) return true;
         switch (code) {
             case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_BUTTON_B:
@@ -161,7 +216,8 @@ public class WelcomeActivity extends Activity {
                 return true;
             }
             default:
-                next();
+                // a short press of A moves on; a long one skipped already
+                if (wasHolding || isAccept(code)) next();
                 return true;
         }
     }

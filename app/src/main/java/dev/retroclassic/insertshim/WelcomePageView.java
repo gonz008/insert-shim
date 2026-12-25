@@ -31,6 +31,8 @@ class WelcomePageView extends View {
 
     /** Where the chips ended up, so the activity can tell what was tapped. */
     final RectF actionRect = new RectF(), skipRect = new RectF();
+    /** 0..1: how far through the hold-to-skip we are. The Skip chip fills up as it goes. */
+    float skipProgress;
 
     WelcomePageView(Context c) {
         super(c);
@@ -126,7 +128,21 @@ class WelcomePageView extends View {
         float ch = chipHeight(h), cy = h - margin * 0.5f - ch;
         float x = tx0;
         if (!action.isEmpty()) x = chip(canvas, actionRect, x, cy, ch, action, 0xFF2F6BD8, Color.WHITE);
-        chip(canvas, skipRect, Math.max(x, tx0), cy, ch, "Skip", 0x33FFFFFF, 0xCCFFFFFF);
+        String skipLabel = skipProgress > 0.02f ? "Keep holding to skip" : "Hold A to skip";
+        chip(canvas, skipRect, Math.max(x, tx0), cy, ch, skipLabel, 0x33FFFFFF, 0xCCFFFFFF);
+        if (skipProgress > 0f) {                       // the chip fills as the hold goes on
+            canvas.save();
+            canvas.clipRect(skipRect.left, skipRect.top,
+                    skipRect.left + skipRect.width() * Math.min(1f, skipProgress), skipRect.bottom);
+            chipPaint.setColor(0xFF2F6BD8);
+            canvas.drawRoundRect(skipRect, ch / 2f, ch / 2f, chipPaint);
+            chipText.setTextSize(ch * 0.40f);
+            chipText.setColor(Color.WHITE);
+            Paint.FontMetrics fm2 = chipText.getFontMetrics();
+            canvas.drawText(skipLabel, skipRect.left + ch * 0.52f,
+                    skipRect.top + ch / 2f - (fm2.ascent + fm2.descent) / 2f, chipText);
+            canvas.restore();
+        }
         if (!hint.isEmpty()) {
             chipText.setTextSize(Math.max(11f, h * 0.026f));
             chipText.setColor(0x80FFFFFF);
