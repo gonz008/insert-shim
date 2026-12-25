@@ -32,7 +32,7 @@ import java.io.InputStream;
 public class BootSettingsActivity extends Activity {
 
     private static final int REQ_IMAGE = 71;
-    private TextView counter, imageState;
+    private TextView counter, headCounter, imageState;
     private ImageView preview;
     private Button sideBtn, cropBtn;
 
@@ -71,6 +71,31 @@ public class BootSettingsActivity extends Activity {
         kdbg.setOnCheckedChangeListener((v, on) -> ShimConfig.setKonamiDebug(this, on));
         col.addView(kdbg);
         col.addView(note("Flashes each button's key code at the bottom of the screen while pressing, so we can see what the pad actually sends. Turn off before gifting."));
+
+        // headline
+        col.addView(title("Headline", 16));
+        final EditText head = new EditText(this);
+        head.setTextColor(Color.WHITE);
+        head.setHint(ShimConfig.TITLE_DEFAULT);
+        head.setHintTextColor(0x66FFFFFF);
+        head.setSingleLine(true);
+        head.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ShimConfig.TITLE_MAX)});
+        head.setText(ShimConfig.bootTitle(this));
+        col.addView(head);
+        headCounter = new TextView(this);
+        headCounter.setTextColor(0x99FFFFFF);
+        headCounter.setGravity(Gravity.END);
+        col.addView(headCounter);
+        headCounter.setText(head.getText().length() + " / " + ShimConfig.TITLE_MAX);
+        head.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable s) {
+                ShimConfig.setBootTitle(BootSettingsActivity.this, s.toString());
+                headCounter.setText(s.length() + " / " + ShimConfig.TITLE_MAX);
+            }
+        });
+        col.addView(note("Shown above the message, bigger and bold. Leave empty for no headline."));
 
         // message
         col.addView(title("Message", 16));

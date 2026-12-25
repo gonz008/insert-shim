@@ -62,6 +62,7 @@ public class WatchService extends AccessibilityService {
     private KonamiWatch konami;
     private BroadcastReceiver screenReceiver;
     private long lastBootShow;
+    private boolean waitingForUnlock;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -73,12 +74,19 @@ public class WatchService extends AccessibilityService {
         konami = new KonamiWatch(this);
         // If the device just booted, show the boot message once Cocoon has had time to come up.
         main.postDelayed(this::maybeShowBootMessage, 10_000);
-        // Debug option: also show it each time the screen wakes.
+        // Debug option: also show it each time the screen wakes. The lock screen sits on top of
+        // everything, so if it's up we hold the message back until the swipe (USER_PRESENT).
         screenReceiver = new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { main.post(() -> maybeShowOnWake()); }
+            @Override public void onReceive(Context c, Intent i) {
+                final boolean unlocked = Intent.ACTION_USER_PRESENT.equals(i.getAction());
+                main.post(() -> { if (unlocked) onUnlocked(); else maybeShowOnWake(); });
+            }
         };
         try {
-            registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_USER_PRESENT);
+            registerReceiver(screenReceiver, f);
         } catch (Exception e) {
             Diag.log("screen receiver failed: " + e);
         }
@@ -280,13 +288,33 @@ public class WatchService extends AccessibilityService {
         if (!ShimConfig.bootPending(this)) return;
         ShimConfig.setBootPending(this, false);
         if (!ShimConfig.bootEnabled(this)) return;
+        if (locked()) { waitingForUnlock = true; return; }   // wait for the swipe
         showBootMessage("boot");
     }
 
     /** Debug option: show the boot message when the screen wakes (power button). */
     private void maybeShowOnWake() {
         if (!ShimConfig.bootOnWake(this) || !ShimConfig.bootEnabled(this)) return;
+        if (locked()) { waitingForUnlock = true; return; }   // the lock screen would cover it
         showBootMessage("wake");
+    }
+
+    /** The lock screen has just been dismissed. */
+    private void onUnlocked() {
+        boolean held = waitingForUnlock;
+        waitingForUnlock = false;
+        if (!ShimConfig.bootEnabled(this)) return;
+        if (held || ShimConfig.bootOnWake(this)) showBootMessage("unlock");
+    }
+
+    private boolean locked() {
+        try {
+            android.app.KeyguardManager km =
+                    (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            return km != null && km.isKeyguardLocked();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void showBootMessage(String why) {

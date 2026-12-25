@@ -312,6 +312,17 @@ final class ShimConfig {
     static boolean konamiDebug(Context c) { return prefs(c).getBoolean("konami_debug", false); }
     static void setKonamiDebug(Context c, boolean v) { prefs(c).edit().putBoolean("konami_debug", v).apply(); }
 
+    /** The headline above the message, bigger and bold. */
+    public static final int TITLE_MAX = 30;
+    public static final String TITLE_DEFAULT = "Welcome to Jurassic Park";
+
+    static String bootTitle(Context c) { return prefs(c).getString("boot_title", TITLE_DEFAULT); }
+    static void setBootTitle(Context c, String s) {
+        if (s == null) s = "";
+        if (s.length() > TITLE_MAX) s = s.substring(0, TITLE_MAX);
+        prefs(c).edit().putString("boot_title", s).apply();
+    }
+
     static String bootText(Context c) { return prefs(c).getString("boot_text", ""); }
     static void setBootText(Context c, String s) {
         if (s == null) s = "";

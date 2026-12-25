@@ -258,13 +258,16 @@ public class MainActivity extends Activity {
 
     /** The steps, written for what Android actually shows; also kept on the main screen while it's off. */
     static final String ACCESSIBILITY_STEPS =
-            "1. On the Accessibility screen, scroll down past Display and Interaction controls to "
-                    + "Downloaded apps (it may be called Installed apps or Downloaded services).\n\n"
-                    + "2. Tap Insert Shim, then turn on the switch at the top (\"Use Insert Shim\").\n\n"
-                    + "3. Tap Allow on the permission box.\n\n"
-                    + "4. If the switch is greyed out and says \"Restricted setting\": go back to "
+            "1. Open settings should land straight on Insert Shim's own page. Turn on the switch "
+                    + "at the top, then tap Allow. That's all.\n\n"
+                    + "2. If the greyed-out switch says \"Restricted setting\": go to "
                     + "Settings > Apps > Insert Shim, open the ⋮ menu at the top right, tap "
-                    + "Allow restricted settings, then do steps 1–3 again.\n\n"
+                    + "Allow restricted settings, then try step 1 again.\n\n"
+                    + "3. If you land on the Accessibility list instead, scroll right to the "
+                    + "BOTTOM. Installed apps are listed under the built-in sections, after "
+                    + "Audio and General. Depending on the build the heading is Downloaded apps, "
+                    + "Installed apps or Installed services; on some it is just Insert Shim "
+                    + "on its own. Tap it, then do step 1.\n\n"
                     + "Come back here afterwards — this screen will say ON.";
 
     private void openAccessibilitySettings() {

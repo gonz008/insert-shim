@@ -21,10 +21,11 @@ import android.view.View;
 public class BootMessageView extends View {
 
     private final Bitmap image;
-    private final String message;
+    private final String message, title;
     private final int side, crop;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public BootMessageView(Context c) {
@@ -35,9 +36,14 @@ public class BootMessageView extends View {
         image = b;
         String m = ShimConfig.bootText(c);
         message = m == null ? "" : m;
+        String t = ShimConfig.bootTitle(c);
+        title = t == null ? "" : t.trim();
         side = ShimConfig.bootSide(c);
         crop = ShimConfig.bootCrop(c);
         textPaint.setColor(Color.WHITE);
+        titlePaint.setColor(Color.WHITE);
+        titlePaint.setTypeface(android.graphics.Typeface.create(
+                android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
         hintPaint.setColor(0x99FFFFFF);
     }
 
@@ -81,17 +87,34 @@ public class BootMessageView extends View {
             paint.setStyle(Paint.Style.FILL);
         }
 
-        // message, wrapped in the remaining area, vertically centred
+        // headline then message, as one block in the remaining area, vertically centred
         float tx0 = left ? panel.right + margin : margin;
         float tx1 = left ? w - margin : panel.left - margin;
         int tw = Math.max(1, (int) (tx1 - tx0));
-        textPaint.setTextSize(fitTextSize(message, tw, h * 0.6f));
-        StaticLayout layout = StaticLayout.Builder.obtain(message, 0, message.length(), textPaint, tw)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
-        float ty = (h - layout.getHeight()) / 2f;
+
+        StaticLayout titleLayout = null;
+        float gap = 0f;
+        if (!title.isEmpty()) {
+            fitSize(titlePaint, title, tw, h * 0.30f, 0.20f, 22f, 120f);
+            titleLayout = StaticLayout.Builder.obtain(title, 0, title.length(), titlePaint, tw)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+            gap = titlePaint.getTextSize() * 0.36f;
+        }
+        float used = titleLayout == null ? 0f : titleLayout.getHeight() + gap;
+        StaticLayout layout = null;
+        if (!message.isEmpty()) {
+            fitSize(textPaint, message, tw, Math.max(h * 0.16f, h * 0.62f - used), 0.11f, 16f, 72f);
+            layout = StaticLayout.Builder.obtain(message, 0, message.length(), textPaint, tw)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+        }
+        float total = used + (layout == null ? 0f : layout.getHeight());
         canvas.save();
-        canvas.translate(tx0, ty);
-        layout.draw(canvas);
+        canvas.translate(tx0, (h - total) / 2f);
+        if (titleLayout != null) {
+            titleLayout.draw(canvas);
+            canvas.translate(0, titleLayout.getHeight() + gap);
+        }
+        if (layout != null) layout.draw(canvas);
         canvas.restore();
 
         hintPaint.setTextSize(Math.max(12f, h * 0.028f));
@@ -111,17 +134,17 @@ public class BootMessageView extends View {
         return new Rect(l, t, l + Math.round(needW), t + Math.round(needH));
     }
 
-    private float fitTextSize(String text, int w, float maxH) {
-        float size = Math.min(w, (int) maxH) * 0.11f;
-        size = Math.max(16f, Math.min(size, 72f));
-        for (int i = 0; i < 8; i++) {
-            textPaint.setTextSize(size);
+    /** Sets the paint's text size to the largest that fits `text` in `w` by `maxH`. */
+    private void fitSize(TextPaint p, String text, int w, float maxH, float base, float min, float max) {
+        float size = Math.min(w, (int) maxH) * base;
+        size = Math.max(min, Math.min(size, max));
+        for (int i = 0; i < 10; i++) {
+            p.setTextSize(size);
             StaticLayout l = StaticLayout.Builder.obtain(text.isEmpty() ? " " : text, 0,
-                    text.isEmpty() ? 1 : text.length(), textPaint, w)
+                    text.isEmpty() ? 1 : text.length(), p, w)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
-            if (l.getHeight() <= maxH) break;
+            if (l.getHeight() <= maxH || size <= min) break;
             size *= 0.88f;
         }
-        return size;
     }
 }
