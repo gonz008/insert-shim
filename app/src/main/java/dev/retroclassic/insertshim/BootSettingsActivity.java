@@ -56,6 +56,14 @@ public class BootSettingsActivity extends Activity {
         col.addView(space(10));
         col.addView(enable);
 
+        final Switch wake = new Switch(this);
+        wake.setText("  Also show on wake \u2014 power button (debug)");
+        wake.setTextColor(Color.WHITE);
+        wake.setChecked(ShimConfig.bootOnWake(this));
+        wake.setOnCheckedChangeListener((v, on) -> ShimConfig.setBootOnWake(this, on));
+        col.addView(wake);
+        col.addView(note("Debug helper: with the message on, it also plays each time the screen wakes. Turn off before gifting."));
+
         // message
         col.addView(title("Message", 16));
         final EditText msg = new EditText(this);

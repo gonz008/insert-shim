@@ -1,7 +1,10 @@
 package dev.retroclassic.insertshim;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -57,6 +60,8 @@ public class WatchService extends AccessibilityService {
     private LaunchCover current;
     private RomWatch romWatch;
     private KonamiWatch konami;
+    private BroadcastReceiver screenReceiver;
+    private long lastBootShow;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -68,6 +73,15 @@ public class WatchService extends AccessibilityService {
         konami = new KonamiWatch(this);
         // If the device just booted, show the boot message once Cocoon has had time to come up.
         main.postDelayed(this::maybeShowBootMessage, 10_000);
+        // Debug option: also show it each time the screen wakes.
+        screenReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { main.post(() -> maybeShowOnWake()); }
+        };
+        try {
+            registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        } catch (Exception e) {
+            Diag.log("screen receiver failed: " + e);
+        }
         romWatch = new RomWatch();
         romWatch.start();
         Thread t = new Thread(() -> {
@@ -266,9 +280,22 @@ public class WatchService extends AccessibilityService {
         if (!ShimConfig.bootPending(this)) return;
         ShimConfig.setBootPending(this, false);
         if (!ShimConfig.bootEnabled(this)) return;
+        showBootMessage("boot");
+    }
+
+    /** Debug option: show the boot message when the screen wakes (power button). */
+    private void maybeShowOnWake() {
+        if (!ShimConfig.bootOnWake(this) || !ShimConfig.bootEnabled(this)) return;
+        showBootMessage("wake");
+    }
+
+    private void showBootMessage(String why) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBootShow < 4000) return;   // don't stack up
+        lastBootShow = now;
         try {
             startActivity(new Intent(this, BootMessageActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            Diag.log("boot message shown");
+            Diag.log("boot message shown (" + why + ")");
         } catch (Exception e) {
             Diag.log("boot message failed: " + e);
         }
@@ -282,6 +309,10 @@ public class WatchService extends AccessibilityService {
         Process p = logcat;
         if (p != null) p.destroy();
         if (romWatch != null) romWatch.stop();
+        if (screenReceiver != null) {
+            try { unregisterReceiver(screenReceiver); } catch (Exception ignored) { }
+            screenReceiver = null;
+        }
         shell.close();
         main.post(() -> {
             if (current != null) current.end();

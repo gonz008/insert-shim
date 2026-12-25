@@ -304,6 +304,10 @@ final class ShimConfig {
     static boolean bootEnabled(Context c) { return prefs(c).getBoolean("boot_enabled", false); }
     static void setBootEnabled(Context c, boolean v) { prefs(c).edit().putBoolean("boot_enabled", v).apply(); }
 
+    /** Debug: also show the boot message when the screen wakes (power button), not just on boot. */
+    static boolean bootOnWake(Context c) { return prefs(c).getBoolean("boot_on_wake", false); }
+    static void setBootOnWake(Context c, boolean v) { prefs(c).edit().putBoolean("boot_on_wake", v).apply(); }
+
     static String bootText(Context c) { return prefs(c).getString("boot_text", ""); }
     static void setBootText(Context c, String s) {
         if (s == null) s = "";
