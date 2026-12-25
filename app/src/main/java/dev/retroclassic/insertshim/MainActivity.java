@@ -448,6 +448,9 @@ public class MainActivity extends Activity {
                 .append(ShimConfig.mediaFolders.size()).append('\n');
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "not granted").append('\n');
         s.append("Display over other apps: ").append(Settings.canDrawOverlays(this) ? "allowed" : "NOT allowed").append('\n');
+        if (on) s.append("Cheat code: key filtering ")
+                .append(WatchService.keyFilter ? "granted" : "NOT granted — turn the service off and on")
+                .append(", keys seen: ").append(WatchService.keysSeen).append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
         if (!on) s.append("\nTo switch it on without root:\n").append(ACCESSIBILITY_STEPS).append('\n');

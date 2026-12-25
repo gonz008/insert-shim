@@ -64,8 +64,20 @@ public class WatchService extends AccessibilityService {
     private long lastBootShow;
     private boolean waitingForUnlock;
 
+    /** Whether Android actually granted key filtering, and how many keys we've been handed. */
+    static boolean keyFilter;
+    static int keysSeen;
+
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo si = getServiceInfo();
+            keyFilter = si != null && (si.flags
+                    & android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+            Diag.log("key filtering " + (keyFilter ? "granted" : "NOT granted"));
+        } catch (Exception e) {
+            Diag.log("key filtering unknown: " + e);
+        }
         running = true;
         stopping = false;
         Diag.init(this);
@@ -280,6 +292,7 @@ public class WatchService extends AccessibilityService {
     /** Global cheat code. Keys pass through until the banner is up, then the combo keys are
      *  swallowed so they can't nudge or back out of whatever is on screen. */
     @Override public boolean onKeyEvent(KeyEvent event) {
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN) keysSeen++;
         return konami != null && konami.onKey(event);
     }
 
