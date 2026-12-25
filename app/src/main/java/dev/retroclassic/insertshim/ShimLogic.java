@@ -97,12 +97,24 @@ public final class ShimLogic {
         alias("genesis", "genesis", "megadrive", "md");
         alias("sms", "sms", "mastersystem");
         alias("gg", "gg", "gamegear");
-        alias("neogeo", "neogeo", "neogeomvs", "neogeoaes", "mvs", "aes", "fbneo", "arcade");
+        alias("neogeo", "neogeo", "neogeomvs", "neogeoaes", "mvs", "aes");
         alias("n64", "n64", "nintendo64");
         alias("nds", "nds", "ds", "nintendods");
         alias("psx", "psx", "ps1", "ps", "playstation", "playstation1");
         alias("dreamcast", "dreamcast", "dc");
         alias("pico8", "pico8", "pico-8");
+        alias("atari2600", "atari2600", "a2600", "2600", "atari", "vcs");
+        alias("atari7800", "atari7800", "a7800", "7800");
+        alias("tg16", "tg16", "turbografx16", "turbografx", "turbografx-16", "pcengine", "pce");
+        alias("virtualboy", "virtualboy", "vb", "vboy");
+        alias("sega32x", "sega32x", "sega32", "32x");
+        alias("3do", "3do", "threedo", "panasonic3do");
+        alias("segacd", "segacd", "megacd", "segamegacd", "scd");
+        alias("saturn", "saturn", "segasaturn");
+        alias("ngpc", "ngpc", "neogeopocketcolor", "neogeopocket", "ngp");
+        alias("lynx", "lynx", "atarilynx");
+        alias("psp", "psp", "playstationportable");
+        alias("arcade", "arcade", "mame", "mame2003", "mame2010", "fbneo", "fba", "cps1", "cps2", "cps3");
 
         ext("nes", "nes", "fds", "unf", "unif");
         ext("snes", "sfc", "smc", "fig", "swc", "bs");
@@ -117,6 +129,14 @@ public final class ShimLogic {
         ext("pico8", "p8");
         ext("psx", "cue", "chd", "pbp", "ccd", "ecm");
         ext("dreamcast", "gdi", "cdi");
+        ext("atari2600", "a26");
+        ext("atari7800", "a78");
+        ext("tg16", "pce");
+        ext("virtualboy", "vb", "vboy");
+        ext("sega32x", "32x");
+        ext("lynx", "lnx");
+        ext("ngpc", "ngp");
+        ext("psp", "cso");
     }
 
     static String normalize(String s) {
@@ -298,9 +318,10 @@ public final class ShimLogic {
 
         public boolean handheld() { return layout == PORTRAIT || layout == LANDSCAPE; }
 
-        public static final int GB = 1, GBC = 2, GBA = 3, GG = 4, NDS = 5;
+        public static final int GB = 1, GBC = 2, GBA = 3, GG = 4, NDS = 5, NGPC = 6, LYNX = 7, PSP = 8;
         // home consoles, each drawn in its own shape
-        public static final int NES = 11, SNES = 12, N64 = 13, GENESIS = 14, SMS = 15, NEOGEO = 16, PICO8 = 17, PSX = 18, DREAMCAST = 19;
+        public static final int NES = 11, SNES = 12, N64 = 13, GENESIS = 14, SMS = 15, NEOGEO = 16, PICO8 = 17, PSX = 18, DREAMCAST = 19,
+                ATARI2600 = 20, ATARI7800 = 21, TG16 = 22, VIRTUALBOY = 23, SEGA32X = 24, THREEDO = 25, SEGACD = 26, SATURN = 27, ARCADE = 28;
         public int model = 0; // which body to draw (0: a generic console)
 
         Style model(int m) { this.model = m; return this; }
@@ -389,6 +410,45 @@ public final class ShimLogic {
             // 128-bit disc, top-loading lid: white, orange light.
             case "dreamcast": return disc(0xFFC9CCD2, 0xFF9DA1AA)
                     .console(0xFFEAEAEC, 0xFFC4C4C8, 0xFFB0B0B6, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(ORANGE).model(Style.DREAMCAST);
+            // 8-bit: woodgrain front, black top with silver switches, two joystick ports; no light.
+            case "atari2600": return cart(0xFF26262A, 0xFF45454A, 118, 92, 0.05f, 0.08f, 0.12f, 0.92f, 0.70f, 0, false)
+                    .details(false, true).console(0xFF2A2A2E, 0xFF151518, 0xFF9A9CA0, 2).layout(Style.FRONT).led(0).model(Style.ATARI2600);
+            // 8-bit: black with a silver stripe, angled front, two side ports, red light.
+            case "atari7800": return cart(0xFF2A2A2E, 0xFF45454A, 118, 100, 0.05f, 0.08f, 0.12f, 0.92f, 0.70f, 0, false)
+                    .details(false, true).console(0xFF2E2E33, 0xFF1A1A1E, 0xFFB7B9BD, 2).layout(Style.FRONT).led(0xFFFF3B30).model(Style.ATARI7800);
+            // 16-bit: small pale box, a single controller port, a thin HuCard.
+            case "tg16": return cart(0xFF3A3A40, 0xFF55555C, 108, 64, 0.03f, 0.06f, 0.12f, 0.94f, 0.72f, 3, false)
+                    .details(false, false).console(0xFFCFD0D2, 0xFF9FA0A3, 0xFF2A2A2E, 2).layout(Style.FRONT).led(0xFFFF3B30).model(Style.TG16);
+            // 32-bit 3D: a red tabletop visor on a stand, cartridge in the top; red light.
+            case "virtualboy": return cart(0xFF8E1419, 0xFFB0282C, 92, 96, 0.04f, 0.08f, 0.12f, 0.92f, 0.70f, 0, false)
+                    .details(false, true).console(0xFFC4161C, 0xFF7A0E12, 0xFF2A0608, 2).layout(Style.FRONT).led(0xFFFF3B30).model(Style.VIRTUALBOY);
+            // Add-on: a black rounded mushroom with its own cart slot on top.
+            case "sega32x": return cart(0xFF1D1D20, 0xFF3A3A41, 118, 110, 0.05f, 0.09f, 0.10f, 0.91f, 0.66f, 4, false)
+                    .details(false, true).console(0xFF202024, 0xFF0E0E10, 0xFF3C3C44, 2).layout(Style.FRONT).led(0).model(Style.SEGA32X);
+            // 32-bit disc, top-loading lid: sleek black, one controller port, green light.
+            case "3do": return disc(0xFF141416, 0xFF2A2A30)
+                    .console(0xFF242428, 0xFF0F0F12, 0xFF8A8A90, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(0xFF3BD16F).model(Style.THREEDO);
+            // CD add-on, top-loading lid: a low grey slab, red light.
+            case "segacd": return disc(0xFF9DA0A6, 0xFF74777D)
+                    .console(0xFF54575E, 0xFF303237, 0xFFB7BAC0, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(0xFFFF3B30).model(Style.SEGACD);
+            // 32-bit disc, top-loading lid: black and ribbed, two controller ports, red light.
+            case "saturn": return disc(0xFF1A1A1E, 0xFF303036)
+                    .console(0xFF26262B, 0xFF121214, 0xFF55555C, 2).buttons(Style.ROUND).layout(Style.DISC_LID).led(0xFFFF3B30).model(Style.SATURN);
+            // Pocket colour handheld: small and rounded, a thumbstick and two round buttons.
+            case "ngpc": return cart(0xFF3A3A42, 0xFF24242A, 58, 60, 0.08f, 0.12f, 0.14f, 0.88f, 0.70f, 0, false)
+                    .details(false, true).console(0xFF2C3E6E, 0xFF223058, 0xFFE8B23C, 2).layout(Style.PORTRAIT).model(Style.NGPC)
+                    .screen(0xFF101013, 0xFF1A1E22, 0xFFDDE8EE).led(0xFF3BD16F);
+            // Big landscape handheld: black with rounded ends, a central screen.
+            case "lynx": return cart(0xFF1D1D20, 0xFF3A3A41, 68, 56, 0.06f, 0.10f, 0.12f, 0.90f, 0.66f, 0, false)
+                    .details(false, true).console(0xFF26262B, 0xFF18181C, 0xFF9A9CA0, 2).layout(Style.LANDSCAPE).model(Style.LYNX)
+                    .screen(0xFF101013, 0xFF1C2024, 0xFFDDE8EE).led(0xFFFF3B30);
+            // Glossy landscape handheld: a large central screen; the UMD caddy flips in.
+            case "psp": return cart(0xFF17171A, 0xFF35353B, 58, 54, 0.12f, 0.14f, 0.14f, 0.86f, 0.70f, 0, false)
+                    .details(false, true).console(0xFF1A1A1E, 0xFF0C0C0E, 0xFFBFC2C8, 2).layout(Style.LANDSCAPE).model(Style.PSP)
+                    .screen(0xFF0C0C0F, 0xFF161A1E, 0xFF5FB0E8).led(0xFF3BD16F);
+            // Arcade: a small upright cabinet; a coin drops into the slot.
+            case "arcade": return cart(0xFFC8A83C, 0xFF8A7020, 60, 60, 0f, 0.1f, 0.1f, 0.9f, 0.9f, 0, false)
+                    .details(false, false).console(0xFF2A2E46, 0xFF15182A, 0xFFE23C3C, 2).layout(Style.FRONT).led(0xFFFF3B30).model(Style.ARCADE);
             default: return cart(0xFF85858C, 0xFF5A5A62, 120, 130, 0.06f, 0.12f, 0.14f, 0.88f, 0.70f, 4, false)
                     .details(false, true);
         }
