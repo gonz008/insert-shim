@@ -245,6 +245,27 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        // Without root this is the permission that lets the shim draw over a game and start the
+        // boot message from the background. Nothing works properly until it's on.
+        if (!Settings.canDrawOverlays(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Allow Display over other apps")
+                    .setMessage("Insert Shim draws the animation and the boot message over "
+                            + "whatever is on screen, so it needs \"Display over other apps\". "
+                            + "It's off at the moment.\n\n"
+                            + "Turn it on for Insert Shim, come back, then press Turn on again.")
+                    .setPositiveButton("Open", (d, w) -> {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
         askedAccessibility = true;
         new AlertDialog.Builder(this)
                 .setTitle("Turn on without root")
@@ -252,22 +273,21 @@ public class MainActivity extends Activity {
                         + "\n\nWithout root the cover goes up a moment later, so RetroArch's white start "
                         + "screen may flash briefly. Everything else works the same.")
                 .setPositiveButton("Open settings", (d, w) -> openAccessibilitySettings())
+                .setNeutralButton("Use a computer", (d, w) -> adbSetup())
                 .setNegativeButton("Cancel", null)
                 .show();
     }
 
     /** The steps, written for what Android actually shows; also kept on the main screen while it's off. */
     static final String ACCESSIBILITY_STEPS =
-            "1. Open settings should land straight on Insert Shim's own page. Turn on the switch "
-                    + "at the top, then tap Allow. That's all.\n\n"
-                    + "2. If the greyed-out switch says \"Restricted setting\": go to "
-                    + "Settings > Apps > Insert Shim, open the ⋮ menu at the top right, tap "
-                    + "Allow restricted settings, then try step 1 again.\n\n"
-                    + "3. If you land on the Accessibility list instead, scroll right to the "
-                    + "BOTTOM. Installed apps are listed under the built-in sections, after "
-                    + "Audio and General. Depending on the build the heading is Downloaded apps, "
-                    + "Installed apps or Installed services; on some it is just Insert Shim "
-                    + "on its own. Tap it, then do step 1.\n\n"
+            "1. Press Open settings and look for Insert Shim in the Accessibility list. Tap it, "
+                    + "turn on the switch, tap Allow.\n\n"
+                    + "2. Greyed out, saying \"Restricted setting\"? Go to Settings > Apps > "
+                    + "Insert Shim, open the ⋮ menu at the top right, tap Allow restricted "
+                    + "settings, then try step 1 again.\n\n"
+                    + "3. No Insert Shim anywhere in that list? Some builds, this Retroid "
+                    + "included, don't list installed apps there at all, so there is no switch "
+                    + "to find. Use Enable with a computer instead: two ADB commands, no root.\n\n"
                     + "Come back here afterwards — this screen will say ON.";
 
     private void openAccessibilitySettings() {
@@ -279,32 +299,64 @@ public class MainActivity extends Activity {
         android.content.ComponentName svc =
                 new android.content.ComponentName(this, WatchService.class);
         // Newer Android can open the one service's own page, where the switch is right at the top.
-        // Literal keys, so this still builds whatever the SDK calls the constants.
-        try {
-            Bundle a = new Bundle();
-            a.putString(":settings:fragment_args_key", svc.flattenToString());
-            Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME, svc.flattenToString())
-                    .putExtra(":settings:fragment_args_key", svc.flattenToString())
-                    .putExtra(":settings:show_fragment_args", a);
-            startActivity(i);
-            Toast.makeText(this, hint, Toast.LENGTH_LONG).show();
-            return;
-        } catch (Exception ignored) {
+        // Only if Settings really handles it: otherwise it lands on some other page (on this
+        // Retroid build it opened Accessibility shortcuts, which is not what we want).
+        Intent details = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, svc.flattenToString());
+        if (getPackageManager().resolveActivity(details, 0) != null) {
+            try {
+                startActivity(details);
+                Toast.makeText(this, hint, Toast.LENGTH_LONG).show();
+                return;
+            } catch (Exception ignored) {
+            }
         }
-        // Otherwise the list, asking Settings to scroll to and highlight our row.
+        // Otherwise the plain list, with no extras at all: the highlight keys send some builds
+        // to the wrong screen.
         try {
-            Bundle args = new Bundle();
-            args.putString(":settings:fragment_args_key", svc.flattenToString());
-            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .putExtra(":settings:fragment_args_key", svc.flattenToString())
-                    .putExtra(":settings:show_fragment_args", args);
-            startActivity(i);
-        } catch (Exception e) {
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            Toast.makeText(this, "Look for Insert Shim in the list. Not there? Use Enable with a computer.",
+                    Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Couldn't open Accessibility settings.", Toast.LENGTH_LONG).show();
         }
-        Toast.makeText(this, "Scroll down to Downloaded apps, tap Insert Shim, turn it on.",
-                Toast.LENGTH_LONG).show();
+    }
+
+    /** The service's id, as `settings put secure` wants it. */
+    private String adbCommands() {
+        return "adb shell settings put secure enabled_accessibility_services "
+                + serviceId() + "\n"
+                + "adb shell settings put secure accessibility_enabled 1";
+    }
+
+    /**
+     * Some builds (this Retroid among them) have no list of installed accessibility services at
+     * all, so the switch simply isn't reachable. ADB sets the same value the switch would.
+     */
+    private void adbSetup() {
+        new AlertDialog.Builder(this)
+                .setTitle("Enable with a computer")
+                .setMessage("This device's Accessibility screen has no list of installed apps, so "
+                        + "there's no switch to find. These two commands set exactly what that "
+                        + "switch would, and need no root:\n\n"
+                        + adbCommands() + "\n\n"
+                        + "On the device: Settings > System > Developer options > USB debugging "
+                        + "(or Wireless debugging). Then run the commands from a computer with "
+                        + "the Android platform-tools installed.\n\n"
+                        + "Note: the first command replaces any other accessibility service that "
+                        + "is already on. On a fresh unit there usually isn't one.")
+                .setPositiveButton("Copy commands", (d, w) -> {
+                    try {
+                        android.content.ClipboardManager cb = (android.content.ClipboardManager)
+                                getSystemService(CLIPBOARD_SERVICE);
+                        cb.setPrimaryClip(android.content.ClipData.newPlainText("adb", adbCommands()));
+                        Toast.makeText(this, "Copied.", Toast.LENGTH_SHORT).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Couldn't copy.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     /** Turns the watcher on or off with root: file access plus the accessibility service. */
@@ -359,6 +411,7 @@ public class MainActivity extends Activity {
                     .setMessage("Insert Shim still isn't switched on in Accessibility.\n\n"
                             + ACCESSIBILITY_STEPS)
                     .setPositiveButton("Try again", (d, w) -> openAccessibilitySettings())
+                    .setNeutralButton("Use a computer", (d, w) -> adbSetup())
                     .setNegativeButton("Later", null)
                     .show();
         } else if (askedAccessibility) {
@@ -384,6 +437,7 @@ public class MainActivity extends Activity {
         s.append("ROM folders: ").append(ShimConfig.romFolders.size()).append(", artwork folders: ")
                 .append(ShimConfig.mediaFolders.size()).append('\n');
         s.append("All files access: ").append(Environment.isExternalStorageManager() ? "granted" : "not granted").append('\n');
+        s.append("Display over other apps: ").append(Settings.canDrawOverlays(this) ? "allowed" : "NOT allowed").append('\n');
         s.append("RetroArch: ").append(ra != null ? ra : "not found").append('\n');
         s.append("DuckStation: ").append(Launcher.isInstalled(pm, Launcher.DUCKSTATION_PACKAGE) ? "installed" : "not found").append('\n');
         if (!on) s.append("\nTo switch it on without root:\n").append(ACCESSIBILITY_STEPS).append('\n');
