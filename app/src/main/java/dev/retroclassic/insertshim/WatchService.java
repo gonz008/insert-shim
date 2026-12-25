@@ -269,10 +269,10 @@ public class WatchService extends AccessibilityService {
         onEmulatorWindow(p.toString());
     }
 
-    /** Global cheat code (passed straight through so games keep every button). */
+    /** Global cheat code. Keys pass through until the banner is up, then the combo keys are
+     *  swallowed so they can't nudge or back out of whatever is on screen. */
     @Override public boolean onKeyEvent(KeyEvent event) {
-        if (konami != null) konami.onKey(event);
-        return false;
+        return konami != null && konami.onKey(event);
     }
 
     /** On a fresh boot only, show the boot message if it's turned on. */

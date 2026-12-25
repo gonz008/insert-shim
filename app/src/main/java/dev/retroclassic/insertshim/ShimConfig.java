@@ -308,6 +308,10 @@ final class ShimConfig {
     static boolean bootOnWake(Context c) { return prefs(c).getBoolean("boot_on_wake", false); }
     static void setBootOnWake(Context c, boolean v) { prefs(c).edit().putBoolean("boot_on_wake", v).apply(); }
 
+    /** Debug: flash every key code the cheat-code watcher receives, to check the buttons' codes. */
+    static boolean konamiDebug(Context c) { return prefs(c).getBoolean("konami_debug", false); }
+    static void setKonamiDebug(Context c, boolean v) { prefs(c).edit().putBoolean("konami_debug", v).apply(); }
+
     static String bootText(Context c) { return prefs(c).getString("boot_text", ""); }
     static void setBootText(Context c, String s) {
         if (s == null) s = "";

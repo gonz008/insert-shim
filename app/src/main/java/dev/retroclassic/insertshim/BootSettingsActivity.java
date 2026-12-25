@@ -64,6 +64,14 @@ public class BootSettingsActivity extends Activity {
         col.addView(wake);
         col.addView(note("Debug helper: with the message on, it also plays each time the screen wakes. Turn off before gifting."));
 
+        final Switch kdbg = new Switch(this);
+        kdbg.setText("  Cheat-code key readout (debug)");
+        kdbg.setTextColor(Color.WHITE);
+        kdbg.setChecked(ShimConfig.konamiDebug(this));
+        kdbg.setOnCheckedChangeListener((v, on) -> ShimConfig.setKonamiDebug(this, on));
+        col.addView(kdbg);
+        col.addView(note("Flashes each button's key code at the bottom of the screen while pressing, so we can see what the pad actually sends. Turn off before gifting."));
+
         // message
         col.addView(title("Message", 16));
         final EditText msg = new EditText(this);
