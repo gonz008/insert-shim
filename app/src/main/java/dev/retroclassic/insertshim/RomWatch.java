@@ -16,8 +16,6 @@ import java.util.List;
  * too fast to catch by checking open files.
  */
 final class RomWatch {
-    private static final String STORAGE = "/storage/emulated/0";
-    private static final String[] ROOTS = {"Rom Saves", "ROMs", "Roms", "roms", "Games", "Emulation"};
     private static final long RESCAN_MS = 10 * 60 * 1000; // pick up new system folders
     private static final int MAX_DIRS = 300;
 
@@ -61,6 +59,22 @@ final class RomWatch {
         }
     }
 
+    /** Newest ROM opened after `after` (uptime ms), or null. Used by the no-root mode. */
+    String romAfter(long after) {
+        synchronized (recent) {
+            String found = null;
+            for (Open o : recent) if (o.time > after) found = o.path;
+            return found;
+        }
+    }
+
+    /** Uptime of the newest ROM open, or 0. */
+    long lastOpenTime() {
+        synchronized (recent) {
+            return recent.isEmpty() ? 0 : recent.getLast().time;
+        }
+    }
+
     private void record(String path) {
         long now = SystemClock.uptimeMillis();
         synchronized (recent) {
@@ -73,8 +87,8 @@ final class RomWatch {
 
     static List<String> romDirs() {
         List<String> dirs = new ArrayList<>();
-        for (String root : ROOTS) {
-            File r = new File(STORAGE, root);
+        for (String root : ShimConfig.romFolders) {
+            File r = new File(root);
             if (!r.isDirectory()) continue;
             addDirs(r, 0, dirs);
         }

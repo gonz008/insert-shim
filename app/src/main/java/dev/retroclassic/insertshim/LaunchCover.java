@@ -69,12 +69,12 @@ final class LaunchCover implements InsertView.Listener {
             return;
         }
         main.postDelayed(this::end, MAX_LIFE_MS);
-        if (pid > 0) {
-            identify();
+        if (pid >= 0) {
+            identify(); // pid 0: no-root mode, identify from the ROM opened (no process id)
         } else {
             // Early cover: if no process start follows, it was a resume after all.
             main.postDelayed(() -> {
-                if (this.pid <= 0 && !ended) {
+                if (this.pid < 0 && !ended) {
                     Diag.log("no process start followed: lifting the early cover");
                     fadeOut(0);
                 }
@@ -83,7 +83,7 @@ final class LaunchCover implements InsertView.Listener {
     }
 
     boolean waitingFor(String pkg) {
-        return !ended && pid <= 0 && this.pkg.equals(pkg);
+        return !ended && pid < 0 && this.pkg.equals(pkg);
     }
 
     /** Main thread: the process for an early cover has started. */
