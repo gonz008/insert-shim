@@ -301,9 +301,13 @@ final class ShimConfig {
     /** The message is capped below 160 characters. */
     public static final int MESSAGE_MAX = 159;
 
-    /** The welcome pages, in order. "welcome" keeps the original file name. */
-    public static final String[] PAGE_KEYS = {"welcome", "wifi", "tailscale", "store"};
-    public static final String[] PAGE_NAMES = {"Welcome message", "Wi-Fi", "Private network", "Store sign-in"};
+    /**
+     * The welcome pages, in order. "welcome" keeps the original file name.
+     * The private-network (Tailscale) page is parked for now — see "tailscaleRequired" below —
+     * so it's left out of the run; its picture/pref plumbing stays in case it comes back.
+     */
+    public static final String[] PAGE_KEYS = {"welcome", "wifi", "store"};
+    public static final String[] PAGE_NAMES = {"Welcome message", "Wi-Fi", "Store sign-in"};
 
     /** Where a page's own picture lives, if the owner chose one. */
     static File pageImage(Context c, String key) {
@@ -320,10 +324,11 @@ final class ShimConfig {
     static void setWelcomeSeen(Context c, boolean v) { prefs(c).edit().putBoolean("welcome_seen", v).apply(); }
 
     /**
-     * The private-network step is the one that matters: until it's done, the page comes back every
-     * time the console wakes on Wi-Fi. Only the owner's settings can call it off.
+     * The private-network step is parked for now (Jan 2027): the page is out of the welcome run,
+     * and this defaults to off so WatchService.nagTailscale() never re-nags on wake either. Left
+     * in place, not deleted, in case the Tailscale step comes back later.
      */
-    static boolean tailscaleRequired(Context c) { return prefs(c).getBoolean("ts_required", true); }
+    static boolean tailscaleRequired(Context c) { return prefs(c).getBoolean("ts_required", false); }
     static void setTailscaleRequired(Context c, boolean v) { prefs(c).edit().putBoolean("ts_required", v).apply(); }
 
     static boolean tailscaleDone(Context c) { return prefs(c).getBoolean("ts_done", false); }
@@ -345,6 +350,10 @@ final class ShimConfig {
     /** Debug: also show the boot message when the screen wakes (power button), not just on boot. */
     static boolean bootOnWake(Context c) { return prefs(c).getBoolean("boot_on_wake", false); }
     static void setBootOnWake(Context c, boolean v) { prefs(c).edit().putBoolean("boot_on_wake", v).apply(); }
+
+    /** Debug: a short A press on the very first page skips straight to Cocoon. For fast testing. */
+    static boolean skipAllFromFirstPage(Context c) { return prefs(c).getBoolean("skip_all_debug", false); }
+    static void setSkipAllFromFirstPage(Context c, boolean v) { prefs(c).edit().putBoolean("skip_all_debug", v).apply(); }
 
     /** The headline above the message, bigger and bold. */
     public static final int TITLE_MAX = 30;

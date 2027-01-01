@@ -15,12 +15,43 @@ import android.content.pm.ResolveInfo;
  */
 final class Cocoon {
 
+    /**
+     * Cocoon's own package, known directly rather than guessed. "Ask Android for the current
+     * default Home app" is only reliable once the owner has gone through the disambiguation
+     * dialog and picked Cocoon with "Always" — on a unit where that never happened, the dynamic
+     * lookup below can come back with whatever other Home-capable app is installed (the stock
+     * Retroid launcher, on this device), and hold()/release() then stop and relaunch the wrong
+     * package — which is exactly the "stock launcher instead of Cocoon" bug seen on device.
+     * Checking this known package first sidesteps that ambiguity entirely.
+     */
+    private static final String KNOWN_PACKAGE = "rip.moth.cocoonshell";
+
     private static String held;
 
     private Cocoon() { }
 
-    /** The Home launcher's package, ignoring ourselves and Android's fallback resolver. */
+    private static boolean installed(Context c, String pkg) {
+        try {
+            c.getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** The Home launcher's package: the known Cocoon package if it's on this device, else a guess. */
     static String launcherPackage(Context c) {
+        if (installed(c, KNOWN_PACKAGE)) return KNOWN_PACKAGE;
+        return guessLauncherPackage(c);
+    }
+
+    /**
+     * Fallback for a device where Cocoon's package isn't present (a different launcher, or it
+     * changes name someday): asks Android for the current default Home app, ignoring ourselves
+     * and Android's own fallback resolver. This is the part that's ambiguous when no Home app was
+     * ever confirmed as default with "Always" — see the note on KNOWN_PACKAGE above.
+     */
+    private static String guessLauncherPackage(Context c) {
         try {
             Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
             PackageManager pm = c.getPackageManager();
@@ -65,7 +96,10 @@ final class Cocoon {
         try {
             Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) {
-                i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                // Cocoon is a Home app, not necessarily a LAUNCHER one, so getLaunchIntentForPackage
+                // can come back null for it. Ask for Home specifically, pinned to this one package
+                // so Android can't hand it to some other installed Home app instead.
+                i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(pkg);
             }
             c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             Diag.log("welcome: released " + pkg);

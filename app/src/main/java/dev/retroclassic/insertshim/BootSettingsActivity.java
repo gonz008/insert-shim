@@ -66,6 +66,14 @@ public class BootSettingsActivity extends Activity {
         col.addView(wake);
         col.addView(note("Debug helper: with the message on, it also plays each time the screen wakes. Turn off before gifting."));
 
+        final Switch skipAll = new Switch(this);
+        skipAll.setText("  Skip all screens \u2014 A on the first screen (debug)");
+        skipAll.setTextColor(Color.WHITE);
+        skipAll.setChecked(ShimConfig.skipAllFromFirstPage(this));
+        skipAll.setOnCheckedChangeListener((v, on) -> ShimConfig.setSkipAllFromFirstPage(this, on));
+        col.addView(skipAll);
+        col.addView(note("Debug helper: while this is on, a single press of A on the welcome page skips straight to Cocoon, instead of paging through Wi-Fi and the store. Turn off before gifting."));
+
 
         // headline
         col.addView(title("Headline", 16));
@@ -159,18 +167,6 @@ public class BootSettingsActivity extends Activity {
         refreshSide();
         refreshCrop();
 
-        // the private-network step
-        col.addView(title("Private network", 16));
-        final Switch tsReq = new Switch(this);
-        tsReq.setText("  Keep asking until it's joined");
-        tsReq.setTextColor(Color.WHITE);
-        tsReq.setChecked(ShimConfig.tailscaleRequired(this));
-        tsReq.setOnCheckedChangeListener((v, on) -> ShimConfig.setTailscaleRequired(this, on));
-        col.addView(tsReq);
-        col.addView(note("While this is on and the console isn't on the tailnet, that page opens "
-                + "every time it wakes on Wi-Fi. This switch is the only way to stop it."));
-        col.addView(note(Tailscale.isUp() ? "Status: joined." : "Status: not joined yet."));
-
         // placeholder: where to tell the home server a new owner joined
         col.addView(title("Invite endpoint (not wired up yet)", 16));
         final EditText hook = new EditText(this);
@@ -218,8 +214,7 @@ public class BootSettingsActivity extends Activity {
     }
 
     private static final int[] DEFAULT_ART = {
-            R.drawable.boot_default, R.drawable.wifi_default,
-            R.drawable.tailscale_default, R.drawable.store_default};
+            R.drawable.boot_default, R.drawable.wifi_default, R.drawable.store_default};
 
     private void refreshPreview() {
         for (int i = 0; i < ShimConfig.PAGE_KEYS.length; i++) {

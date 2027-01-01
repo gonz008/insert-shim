@@ -10,6 +10,10 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- The welcome run's Wi-Fi page checks for a working connection to skip itself -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Best-effort: lets the welcome run's Store page skip itself if already signed in -->
+    <uses-permission android:name="android.permission.GET_ACCOUNTS" />
 
     <!-- Package visibility for the emulators the shim hands games to -->
     <queries>
