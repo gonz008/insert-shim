@@ -22,6 +22,18 @@
         <package android:name="com.retroarch.ra32" />
         <package android:name="com.github.stenzek.duckstation" />
         <package android:name="io.wip.pico8" />
+        <!--
+          Cocoon, and Home apps in general. Without these, Android 11+ package-visibility
+          filtering hides Cocoon from us entirely: getPackageInfo() throws NameNotFound for an
+          app that IS installed, and queryIntentActivities() for HOME silently omits it. That's
+          what made hold()/release() fall through to the only Home app still visible (the stock
+          Retroid launcher) and relaunch THAT at the end of the welcome run, replacing Cocoon.
+        -->
+        <package android:name="rip.moth.cocoonshell" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application

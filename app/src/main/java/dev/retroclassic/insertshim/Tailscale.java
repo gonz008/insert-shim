@@ -14,8 +14,10 @@ import java.util.Enumeration;
 /**
  * Whether this console is on the private network yet.
  *
- * There's no need to ask the Tailscale app: a joined device carries an address in the carrier-grade
- * NAT range 100.64.0.0/10 on its tunnel interface, which any app can see. No root, no permissions.
+ * These units run TailSocks (in Root Mode), not the official Tailscale app — it creates a real
+ * kernel "tailscale0" interface. There's no need to ask it anything: a joined device carries an
+ * address in the carrier-grade NAT range 100.64.0.0/10 on that interface, which any app can see.
+ * No root, no permissions.
  */
 final class Tailscale {
 
@@ -24,7 +26,11 @@ final class Tailscale {
     /** True once the console has a tailnet address. */
     static boolean isUp() {
         try {
-            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            Enumeration<NetworkInterface> all = NetworkInterface.getNetworkInterfaces();
+            // Documented to return null when there are no interfaces to report, and it does so on
+            // this device — Collections.list(null) then threw the NPE seen in the log on every wake.
+            if (all == null) return false;
+            for (NetworkInterface ni : Collections.list(all)) {
                 if (!ni.isUp()) continue;
                 String name = ni.getName() == null ? "" : ni.getName();
                 boolean likely = name.startsWith("tailscale") || name.startsWith("tun");
@@ -38,7 +44,7 @@ final class Tailscale {
                 }
             }
         } catch (Exception e) {
-            Diag.log("tailscale check failed: " + e);
+            Diag.log("TailSocks check failed: " + e);
         }
         return false;
     }

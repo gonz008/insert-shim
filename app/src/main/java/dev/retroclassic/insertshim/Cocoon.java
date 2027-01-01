@@ -55,30 +55,52 @@ final class Cocoon {
      * and Android's own fallback resolver. This is the part that's ambiguous when no Home app was
      * ever confirmed as default with "Always" — see the note on KNOWN_PACKAGE above.
      */
+    /** The stock Retroid launcher. Real, but the last thing we want if a real front-end is present. */
+    private static boolean isStock(String pkg) {
+        return pkg != null && pkg.startsWith("com.retroidpocket.");
+    }
+
+    private static boolean usable(Context c, String pkg) {
+        return pkg != null && !pkg.equals(c.getPackageName())
+                && !pkg.equals("android") && !pkg.contains("fallback");
+    }
+
     private static String guessLauncherPackage(Context c) {
+        String stockSeen = null;
         try {
             Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
             PackageManager pm = c.getPackageManager();
+
+            // Log everything we can see, so a wrong pick is obvious from the log rather than guessed
+            // at. If Cocoon is missing from this list while it's plainly running as Home, the cause
+            // is package-visibility filtering (see the <queries> block in the manifest).
+            StringBuilder seen = new StringBuilder();
+            for (ResolveInfo r : pm.queryIntentActivities(home, 0)) {
+                if (seen.length() > 0) seen.append(", ");
+                seen.append(r.activityInfo.packageName);
+            }
+            Diag.log("welcome: Home apps visible to us: " + (seen.length() == 0 ? "(none)" : seen));
+
             ResolveInfo ri = pm.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
             if (ri != null && ri.activityInfo != null) {
                 String pkg = ri.activityInfo.packageName;
-                if (pkg != null && !pkg.equals(c.getPackageName())
-                        && !pkg.equals("android")
-                        && !pkg.contains("fallback")) {
-                    return pkg;
+                if (usable(c, pkg)) {
+                    if (!isStock(pkg)) return pkg;
+                    stockSeen = pkg;
                 }
             }
             for (ResolveInfo r : pm.queryIntentActivities(home, 0)) {
                 String pkg = r.activityInfo.packageName;
-                if (!pkg.equals(c.getPackageName()) && !pkg.equals("android")
-                        && !pkg.contains("fallback")) {
-                    return pkg;
-                }
+                if (!usable(c, pkg)) continue;
+                if (!isStock(pkg)) return pkg;
+                stockSeen = pkg;
             }
         } catch (Exception e) {
             Diag.log("launcher lookup failed: " + e);
         }
-        return null;
+        // Only fall back to the stock launcher when it's genuinely the only Home app there is.
+        if (stockSeen != null) Diag.log("welcome: only the stock launcher was visible, using " + stockSeen);
+        return stockSeen;
     }
 
     /**
