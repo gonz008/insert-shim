@@ -354,10 +354,15 @@ final class ShimConfig {
     /**
      * How long the launcher's intro film runs, in seconds. On a real boot the welcome run waits
      * this long after the launcher first appears, so the film plays in full and the welcome
-     * follows it instead of landing on top of it. Tunable here because the only way to get it
-     * right is to watch it on the device.
+     * follows it instead of landing on top of it.
+     *
+     * Cocoon 3.11's splash, read out of the APK, is three videos: a 7s intro (logo on green
+     * waves), then a ~13s "breathe" loop that runs FOR AS LONG AS THE LIBRARY TAKES TO LOAD,
+     * then a 1s ending. So the total isn't fixed — it's 7 + load time + 1, and a big library
+     * (this one is ~1,076 games) pushes it out. 22s covers one pass of the loop; it stays
+     * tunable because the load half can't be known from here.
      */
-    static int filmSeconds(Context c) { return prefs(c).getInt("film_seconds", 12); }
+    static int filmSeconds(Context c) { return prefs(c).getInt("film_seconds", 22); }
     static void setFilmSeconds(Context c, int v) {
         prefs(c).edit().putInt("film_seconds", Math.max(0, Math.min(120, v))).apply();
     }

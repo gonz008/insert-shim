@@ -79,7 +79,7 @@ public class BootSettingsActivity extends Activity {
         final EditText film = new EditText(this);
         film.setTextColor(Color.WHITE);
         film.setHintTextColor(Color.GRAY);
-        film.setHint("12");
+        film.setHint("22");
         film.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         film.setText(String.valueOf(ShimConfig.filmSeconds(this)));
         film.addTextChangedListener(new TextWatcher() {
@@ -93,10 +93,13 @@ public class BootSettingsActivity extends Activity {
             }
         });
         col.addView(film);
-        col.addView(note("Seconds to wait after Cocoon appears on a real boot, so its intro film plays "
-                + "all the way through before the welcome screens come up. Time the film once and set it here; "
-                + "a second or two over is better than landing on top of it. Boot the unit to test \u2014 "
-                + "this wait doesn't apply to the wake-up debug toggle."));
+        col.addView(note("Seconds to wait after Cocoon appears on a real boot, so its splash plays all the "
+                + "way through before the welcome screens come up. Cocoon's splash is a 7s intro, then a "
+                + "~13s loop that keeps going until the library has loaded, then a 1s ending \u2014 so the real "
+                + "length depends on how long your library takes. 22s covers one pass of the loop. If the "
+                + "welcome still lands on top of the film, raise it. Going over just means a moment of "
+                + "Cocoon first, which is harmless. Boot the unit to test \u2014 this wait doesn't apply to "
+                + "the wake-up debug toggle."));
 
         // headline
         col.addView(title("Headline", 16));
