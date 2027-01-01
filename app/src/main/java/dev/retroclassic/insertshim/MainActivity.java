@@ -99,6 +99,11 @@ public class MainActivity extends Activity {
         inputTest.setOnClickListener(v -> startActivity(new Intent(this, InputTestActivity.class)));
         col.addView(inputTest);
 
+        Button viewLog = new Button(this);
+        viewLog.setText("View log (debug)");
+        viewLog.setOnClickListener(v -> message("Log", Diag.tail(this, 80)));
+        col.addView(viewLog);
+
         TextView setHeading = new TextView(this);
         setHeading.setText("Settings (your folders and systems)");
         setHeading.setTextColor(Color.WHITE);

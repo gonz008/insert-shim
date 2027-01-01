@@ -21,12 +21,16 @@ final class Cocoon {
      * dialog and picked Cocoon with "Always" — on a unit where that never happened, the dynamic
      * lookup below can come back with whatever other Home-capable app is installed (the stock
      * Retroid launcher, on this device), and hold()/release() then stop and relaunch the wrong
-     * package — which is exactly the "stock launcher instead of Cocoon" bug seen on device.
-     * Checking this known package first sidesteps that ambiguity entirely.
+     * package. Checking this known package first sidesteps that ambiguity entirely.
      */
     private static final String KNOWN_PACKAGE = "rip.moth.cocoonshell";
 
+    private static final Object LOCK = new Object();
     private static String held;
+    /** True from the moment hold() starts the force-stop until that root call returns. */
+    private static boolean forceStopOngoing;
+    /** Set when release() is called while forceStopOngoing is still true. */
+    private static boolean pendingRelease;
 
     private Cocoon() { }
 
@@ -77,24 +81,69 @@ final class Cocoon {
         return null;
     }
 
-    /** Stop the launcher so its film waits for us. Quietly does nothing without root. */
+    /**
+     * Stop the launcher so its film waits for us. Quietly does nothing without root.
+     *
+     * The force-stop runs on a background thread so it never blocks the caller (the welcome
+     * screen's UI thread). That used to be a race: if release() ran before this thread's
+     * force-stop had actually completed, release() would start Cocoon fresh, and then the
+     * delayed force-stop would land a moment later and kill the Cocoon we'd just started —
+     * leaving whatever Home app is next in line (the stock launcher) on screen. Now release()
+     * checks forceStopOngoing and, if this is still running, just marks pendingRelease and
+     * returns; this method does the actual relaunch itself once the force-stop is confirmed done.
+     */
     static void hold(Context c) {
+        final boolean known = installed(c, KNOWN_PACKAGE);
         final String pkg = launcherPackage(c);
-        if (pkg == null) return;
-        held = pkg;
+        if (pkg == null) { Diag.log("welcome: no launcher package found at all"); return; }
+        final Context app = c.getApplicationContext();
+        synchronized (LOCK) {
+            held = pkg;
+            forceStopOngoing = true;
+            pendingRelease = false;
+        }
+        Diag.log("welcome: holding " + pkg + (known ? " (known Cocoon package)" : " (guessed \u2014 known package not installed)"));
         new Thread(() -> {
             String out = Root.run("am force-stop " + pkg + "\necho DONE", 4000);
-            Diag.log("welcome: held " + pkg + (out != null && out.contains("DONE") ? "" : " (no root)"));
+            boolean ok = out != null && out.contains("DONE");
+            Diag.log("welcome: held " + pkg + (ok ? "" : " (no root \u2014 force-stop did NOT run)"));
+            boolean doIt;
+            synchronized (LOCK) {
+                forceStopOngoing = false;
+                doIt = pendingRelease;
+                pendingRelease = false;
+            }
+            if (doIt) {
+                Diag.log("welcome: force-stop finished, running the deferred relaunch of " + pkg);
+                doRelease(app, pkg);
+            }
         }).start();
     }
 
     /** Start the launcher again, so it comes up fresh and plays its film. */
     static void release(Context c) {
-        final String pkg = held != null ? held : launcherPackage(c);
-        held = null;
-        if (pkg == null) return;
+        final String pkg;
+        final boolean stillHolding;
+        synchronized (LOCK) {
+            pkg = held != null ? held : launcherPackage(c);
+            held = null;
+            stillHolding = forceStopOngoing;
+            if (stillHolding) pendingRelease = true;
+        }
+        if (pkg == null) { Diag.log("welcome: release() found no launcher package"); return; }
+        if (stillHolding) {
+            Diag.log("welcome: release() called while force-stop of " + pkg
+                    + " is still running \u2014 deferring the relaunch until it finishes");
+            return;
+        }
+        doRelease(c.getApplicationContext(), pkg);
+    }
+
+    private static void doRelease(Context c, String pkg) {
         try {
             Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
+            Diag.log("welcome: release() target " + pkg + ", getLaunchIntentForPackage "
+                    + (i == null ? "null \u2014 using pinned HOME intent" : "found its own launch intent"));
             if (i == null) {
                 // Cocoon is a Home app, not necessarily a LAUNCHER one, so getLaunchIntentForPackage
                 // can come back null for it. Ask for Home specifically, pinned to this one package
