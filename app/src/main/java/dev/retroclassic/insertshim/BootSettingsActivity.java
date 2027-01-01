@@ -75,11 +75,11 @@ public class BootSettingsActivity extends Activity {
         col.addView(note("Debug helper: while this is on, a single press of A on the welcome page skips straight to Cocoon, instead of paging through Wi-Fi and the store. Turn off before gifting."));
 
         // how long to let the launcher's intro film run before the welcome appears
-        col.addView(title("Wait for Cocoon's intro film", 16));
+        col.addView(title("Longest wait for Cocoon's intro film", 16));
         final EditText film = new EditText(this);
         film.setTextColor(Color.WHITE);
         film.setHintTextColor(Color.GRAY);
-        film.setHint("22");
+        film.setHint("45");
         film.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         film.setText(String.valueOf(ShimConfig.filmSeconds(this)));
         film.addTextChangedListener(new TextWatcher() {
@@ -93,13 +93,13 @@ public class BootSettingsActivity extends Activity {
             }
         });
         col.addView(film);
-        col.addView(note("Seconds to wait after Cocoon appears on a real boot, so its splash plays all the "
-                + "way through before the welcome screens come up. Cocoon's splash is a 7s intro, then a "
-                + "~13s loop that keeps going until the library has loaded, then a 1s ending \u2014 so the real "
-                + "length depends on how long your library takes. 22s covers one pass of the loop. If the "
-                + "welcome still lands on top of the film, raise it. Going over just means a moment of "
-                + "Cocoon first, which is harmless. Boot the unit to test \u2014 this wait doesn't apply to "
-                + "the wake-up debug toggle."));
+        col.addView(note("On a real boot the welcome waits for Cocoon's splash to finish, by listening for "
+                + "its sound to stop \u2014 so it follows the real film rather than a guessed length. That "
+                + "matters because the splash is a 7s intro, then a loop that keeps going until your library "
+                + "has loaded, then a short ending, so it's never the same length twice.\n\n"
+                + "This number is only the longest it will ever wait, in case the sound never stops \u2014 a "
+                + "muted splash, or background music left on. Raise it if a slow first boot gets cut short; "
+                + "lower it if a silent splash makes the welcome late. Doesn't apply to the wake-up toggle."));
 
         // headline
         col.addView(title("Headline", 16));

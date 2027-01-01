@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -64,6 +65,9 @@ public class WatchService extends AccessibilityService {
     /** Set on a real boot: we're waiting for the launcher to appear so its film can play first. */
     private boolean awaitingFilm;
     private boolean filmScheduled;
+    private long filmStart;
+    /** When the audio first went quiet, or 0 while it's playing. */
+    private long quietSince;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -304,16 +308,60 @@ public class WatchService extends AccessibilityService {
         }, 45_000);
     }
 
-    /** The launcher's window appeared: its film is playing. Give it its full run, then show. */
+    /**
+     * The launcher's window appeared, so its film is starting. Rather than guess a length, listen:
+     * Cocoon's splash has sound, so we wait for the audio to stop.
+     *
+     * A fixed wait can't be right. Cocoon's splash is a 7s intro, then a ~13s loop that repeats
+     * FOR AS LONG AS THE LIBRARY TAKES TO LOAD, then a 1s ending — so its real length moves with
+     * library size and how warm the cache is. Watching the audio tracks whatever it actually does.
+     * The setting is now a ceiling rather than the answer, so this can never hang.
+     */
     private void onLauncherWindow(String pkg) {
         if (filmScheduled) return;
         String launcher = Cocoon.launcherPackage(this);
         if (launcher == null || !launcher.equals(pkg)) return;
         filmScheduled = true;
         awaitingFilm = false;
-        int secs = ShimConfig.filmSeconds(this);
-        Diag.log("welcome: launcher " + pkg + " is up, letting its film run " + secs + "s");
-        main.postDelayed(this::showAfterFilm, secs * 1000L);
+        filmStart = SystemClock.elapsedRealtime();
+        quietSince = 0;
+        Diag.log("welcome: launcher " + pkg + " is up, listening for the film's audio to finish"
+                + " (giving up after " + ShimConfig.filmSeconds(this) + "s)");
+        main.postDelayed(this::pollFilm, 1000);
+    }
+
+    /** Minimum wait: the intro alone is ~7s, so never show before it regardless of the audio. */
+    private static final long MIN_FILM_MS = 8000;
+    /** The audio must be quiet this long before we call the film finished. */
+    private static final long QUIET_MS = 1500;
+
+    private void pollFilm() {
+        if (!running) return;
+        final long now = SystemClock.elapsedRealtime();
+        final long elapsed = now - filmStart;
+        final long cap = ShimConfig.filmSeconds(this) * 1000L;
+
+        boolean playing = false;
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            playing = am != null && am.isMusicActive();
+        } catch (Exception ignored) {
+            // No read on the audio: fall back to the ceiling, below.
+        }
+        if (playing) quietSince = 0;
+        else if (quietSince == 0) quietSince = now;
+
+        if (elapsed >= cap) {
+            Diag.log("welcome: hit the " + (cap / 1000) + "s ceiling, showing now");
+            showAfterFilm();
+            return;
+        }
+        if (elapsed >= MIN_FILM_MS && quietSince != 0 && now - quietSince >= QUIET_MS) {
+            Diag.log("welcome: film's audio stopped after " + (elapsed / 1000) + "s, showing now");
+            showAfterFilm();
+            return;
+        }
+        main.postDelayed(this::pollFilm, 500);
     }
 
     private void showAfterFilm() {
