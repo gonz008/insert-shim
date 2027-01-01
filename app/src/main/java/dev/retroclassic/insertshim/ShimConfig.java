@@ -359,13 +359,16 @@ final class ShimConfig {
      * This is a CEILING, not the wait itself. The watcher listens for the splash's audio to stop
      * and shows the welcome then, so it tracks the real length instead of guessing at it.
      *
-     * Guessing can't work: Cocoon 3.11's splash, read out of the APK, is three videos — a 7s
-     * intro (logo on green waves), then a ~13s "breathe" loop that repeats FOR AS LONG AS THE
-     * LIBRARY TAKES TO LOAD, then a 1s ending. So the total is 7 + load + 1 and moves with
-     * library size (this one is ~1,076 games). This value only bounds the wait if the audio
-     * never goes quiet — muted splash, background music left on, or an unreadable audio state.
+     * Guessing can't work. Measured exactly from the Cocoon 3.13 APK: a 7.067s intro, a 12.967s
+     * loop that repeats FOR AS LONG AS THE LIBRARY TAKES TO LOAD, and a 0.950s ending. So the
+     * film only ever ends at 8.017s, 20.983s, 33.950s, 46.917s, 59.883s … and which one depends
+     * on library size (this one is ~1,076 games) and how warm the cache is.
+     *
+     * 60s lets four loop passes finish (59.883s). It only bounds the wait when the audio never
+     * goes quiet — muted splash, background music left on, or an unreadable audio state — and
+     * the watcher snaps it DOWN to the nearest of those endings rather than cutting mid-loop.
      */
-    static int filmSeconds(Context c) { return prefs(c).getInt("film_seconds", 45); }
+    static int filmSeconds(Context c) { return prefs(c).getInt("film_seconds", 60); }
     static void setFilmSeconds(Context c, int v) {
         prefs(c).edit().putInt("film_seconds", Math.max(0, Math.min(120, v))).apply();
     }

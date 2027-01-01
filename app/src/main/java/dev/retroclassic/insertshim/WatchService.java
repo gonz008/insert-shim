@@ -330,16 +330,40 @@ public class WatchService extends AccessibilityService {
         main.postDelayed(this::pollFilm, 1000);
     }
 
-    /** Minimum wait: the intro alone is ~7s, so never show before it regardless of the audio. */
-    private static final long MIN_FILM_MS = 8000;
+    /**
+     * Cocoon's splash, measured exactly from the 3.13 APK's own resources (ffprobe):
+     *   oF.mp4  intro    7.067s   1920x1080, AAC
+     *   hr.mp4  loop    12.967s   repeats for as long as the library takes to load
+     *   Kk.mp4  ending   0.950s
+     * So the film is 7.067 + (n x 12.967) + 0.950 — it only ever ends at one of those points:
+     *   8.017s (no loop pass), 20.983s, 33.950s, 46.917s, 59.883s ...
+     * All three carry audio, which is why listening for silence is a sound way to find the end.
+     */
+    private static final double INTRO_S = 7.067, LOOP_S = 12.967, END_S = 0.950;
+
+    /** Never show before the shortest the film can possibly be (8.017s), whatever the audio says. */
+    private static final long MIN_FILM_MS = 8100;
     /** The audio must be quiet this long before we call the film finished. */
     private static final long QUIET_MS = 1500;
+
+    /**
+     * The give-up point, snapped DOWN to a moment the film could actually end. If the audio never
+     * goes quiet (muted splash, background music left on) we can't hear the end — but we do know
+     * when the film started, so cut where a loop pass finishes rather than part-way through one.
+     */
+    private long filmCeilingMs() {
+        final double cap = ShimConfig.filmSeconds(this);
+        final double base = INTRO_S + END_S;          // the film with no loop pass at all
+        if (cap <= base) return (long) (base * 1000);
+        final int passes = (int) ((cap - base) / LOOP_S);
+        return (long) ((base + passes * LOOP_S) * 1000);
+    }
 
     private void pollFilm() {
         if (!running) return;
         final long now = SystemClock.elapsedRealtime();
         final long elapsed = now - filmStart;
-        final long cap = ShimConfig.filmSeconds(this) * 1000L;
+        final long cap = filmCeilingMs();
 
         boolean playing = false;
         try {
@@ -352,12 +376,18 @@ public class WatchService extends AccessibilityService {
         else if (quietSince == 0) quietSince = now;
 
         if (elapsed >= cap) {
-            Diag.log("welcome: hit the " + (cap / 1000) + "s ceiling, showing now");
+            Diag.log("welcome: audio never went quiet; cutting at the " + (cap / 1000f)
+                    + "s loop boundary (film plays " + ShimConfig.filmSeconds(this) + "s at most)");
             showAfterFilm();
             return;
         }
         if (elapsed >= MIN_FILM_MS && quietSince != 0 && now - quietSince >= QUIET_MS) {
-            Diag.log("welcome: film's audio stopped after " + (elapsed / 1000) + "s, showing now");
+            // Report where the film actually ended, against the boundaries above — so a bad
+            // reading (ending mid-loop) is obvious in the log rather than invisible.
+            double ended = (quietSince - filmStart) / 1000.0;
+            double off = (ended - INTRO_S - END_S) / LOOP_S;
+            Diag.log(String.format(java.util.Locale.US,
+                    "welcome: film's audio stopped at %.1fs (%.2f loop passes), showing now", ended, off));
             showAfterFilm();
             return;
         }

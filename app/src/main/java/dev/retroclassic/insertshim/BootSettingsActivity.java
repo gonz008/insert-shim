@@ -79,7 +79,7 @@ public class BootSettingsActivity extends Activity {
         final EditText film = new EditText(this);
         film.setTextColor(Color.WHITE);
         film.setHintTextColor(Color.GRAY);
-        film.setHint("45");
+        film.setHint("60");
         film.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         film.setText(String.valueOf(ShimConfig.filmSeconds(this)));
         film.addTextChangedListener(new TextWatcher() {
@@ -97,9 +97,12 @@ public class BootSettingsActivity extends Activity {
                 + "its sound to stop \u2014 so it follows the real film rather than a guessed length. That "
                 + "matters because the splash is a 7s intro, then a loop that keeps going until your library "
                 + "has loaded, then a short ending, so it's never the same length twice.\n\n"
-                + "This number is only the longest it will ever wait, in case the sound never stops \u2014 a "
-                + "muted splash, or background music left on. Raise it if a slow first boot gets cut short; "
-                + "lower it if a silent splash makes the welcome late. Doesn't apply to the wake-up toggle."));
+                + "Measured from Cocoon 3.13 itself: a 7.1s intro, a 13.0s loop, a 1.0s ending \u2014 so the "
+                + "film can only ever end at about 8s, 21s, 34s, 47s or 60s, depending on how many times "
+                + "the loop goes round while your library loads.\n\n"
+                + "This number is only the longest it will ever wait, for when the sound never stops \u2014 a "
+                + "muted splash, or Cocoon's background music left on. It gets rounded down to one of those "
+                + "endings, so it never cuts off mid-loop. Doesn't apply to the wake-up toggle."));
 
         // headline
         col.addView(title("Headline", 16));
