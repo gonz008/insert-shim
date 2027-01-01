@@ -77,7 +77,8 @@ public class WelcomeActivity extends Activity {
             }
         }
         show();
-        if (!nagMode) Cocoon.hold(this);   // keep the launcher's film until we're done
+        // The launcher is no longer held. Its film plays first, in full, and the watcher only
+        // starts this run once the film has had its time — see WatchService.onLauncherWindow().
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
@@ -204,7 +205,7 @@ public class WelcomeActivity extends Activity {
         finished = true;
         if (!nagMode) {
             ShimConfig.setWelcomeSeen(this, true);
-            Cocoon.release(this);    // now let the launcher come up and play its film
+            // Nothing to relaunch: the launcher was never stopped, it's still right behind us.
         }
         finish();
         overridePendingTransition(0, android.R.anim.fade_out);

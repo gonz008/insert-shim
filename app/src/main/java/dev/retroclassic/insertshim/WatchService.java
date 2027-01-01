@@ -61,6 +61,9 @@ public class WatchService extends AccessibilityService {
     private BroadcastReceiver screenReceiver;
     private long lastBootShow;
     private boolean waitingForUnlock;
+    /** Set on a real boot: we're waiting for the launcher to appear so its film can play first. */
+    private boolean awaitingFilm;
+    private boolean filmScheduled;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -69,8 +72,8 @@ public class WatchService extends AccessibilityService {
         Diag.init(this);
         ShimConfig.load(this);
         Diag.log("watcher started");
-        // If the device just booted, show the boot message once Cocoon has had time to come up.
-        main.postDelayed(this::maybeShowBootMessage, 10_000);
+        // If the device just booted, wait for the launcher to come up and play its film first.
+        main.postDelayed(this::armBootMessage, 5_000);
         // Debug option: also show it each time the screen wakes. The lock screen sits on top of
         // everything, so if it's up we hold the message back until the swipe (USER_PRESENT).
         screenReceiver = new BroadcastReceiver() {
@@ -267,18 +270,54 @@ public class WatchService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (!noRoot || event == null) return;
+        if (event == null) return;
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence p = event.getPackageName();
-        if (p == null || !isEmulator(p.toString())) return;
-        onEmulatorWindow(p.toString());
+        if (p == null) return;
+        String pkg = p.toString();
+        // The launcher coming to the front on a fresh boot means its film is starting now.
+        if (awaitingFilm) onLauncherWindow(pkg);
+        // Emulator detection is the no-root path's job; with root, logcat handles it.
+        if (!noRoot) return;
+        if (!isEmulator(pkg)) return;
+        onEmulatorWindow(pkg);
     }
 
-    /** On a fresh boot only, show the boot message if it's turned on. */
-    private void maybeShowBootMessage() {
+    /**
+     * On a fresh boot, don't show anything yet — wait for the launcher's window, then let its
+     * intro film run to the end before the welcome appears. The owner asked for the film to
+     * finish first rather than be stopped and replayed.
+     */
+    private void armBootMessage() {
         if (!ShimConfig.bootPending(this)) return;
         ShimConfig.setBootPending(this, false);
         if (!ShimConfig.bootEnabled(this) || ShimConfig.welcomeSeen(this)) return;  // once only
+        awaitingFilm = true;
+        Diag.log("welcome: booted, waiting for the launcher's film");
+        // Safety net: if the launcher never shows up (not installed, or we can't see it), don't
+        // swallow the welcome run — show it anyway rather than never.
+        main.postDelayed(() -> {
+            if (!awaitingFilm) return;
+            Diag.log("welcome: no launcher window seen in 45s, showing anyway");
+            awaitingFilm = false;
+            showAfterFilm();
+        }, 45_000);
+    }
+
+    /** The launcher's window appeared: its film is playing. Give it its full run, then show. */
+    private void onLauncherWindow(String pkg) {
+        if (filmScheduled) return;
+        String launcher = Cocoon.launcherPackage(this);
+        if (launcher == null || !launcher.equals(pkg)) return;
+        filmScheduled = true;
+        awaitingFilm = false;
+        int secs = ShimConfig.filmSeconds(this);
+        Diag.log("welcome: launcher " + pkg + " is up, letting its film run " + secs + "s");
+        main.postDelayed(this::showAfterFilm, secs * 1000L);
+    }
+
+    private void showAfterFilm() {
+        if (ShimConfig.welcomeSeen(this)) return;
         if (locked()) { waitingForUnlock = true; return; }   // wait for the swipe
         showBootMessage("boot");
     }

@@ -351,6 +351,17 @@ final class ShimConfig {
     static boolean bootOnWake(Context c) { return prefs(c).getBoolean("boot_on_wake", false); }
     static void setBootOnWake(Context c, boolean v) { prefs(c).edit().putBoolean("boot_on_wake", v).apply(); }
 
+    /**
+     * How long the launcher's intro film runs, in seconds. On a real boot the welcome run waits
+     * this long after the launcher first appears, so the film plays in full and the welcome
+     * follows it instead of landing on top of it. Tunable here because the only way to get it
+     * right is to watch it on the device.
+     */
+    static int filmSeconds(Context c) { return prefs(c).getInt("film_seconds", 12); }
+    static void setFilmSeconds(Context c, int v) {
+        prefs(c).edit().putInt("film_seconds", Math.max(0, Math.min(120, v))).apply();
+    }
+
     /** Debug: a short A press on the very first page skips straight to Cocoon. For fast testing. */
     static boolean skipAllFromFirstPage(Context c) { return prefs(c).getBoolean("skip_all_debug", false); }
     static void setSkipAllFromFirstPage(Context c, boolean v) { prefs(c).edit().putBoolean("skip_all_debug", v).apply(); }

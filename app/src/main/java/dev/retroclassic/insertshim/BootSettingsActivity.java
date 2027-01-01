@@ -74,6 +74,29 @@ public class BootSettingsActivity extends Activity {
         col.addView(skipAll);
         col.addView(note("Debug helper: while this is on, a single press of A on the welcome page skips straight to Cocoon, instead of paging through Wi-Fi and the store. Turn off before gifting."));
 
+        // how long to let the launcher's intro film run before the welcome appears
+        col.addView(title("Wait for Cocoon's intro film", 16));
+        final EditText film = new EditText(this);
+        film.setTextColor(Color.WHITE);
+        film.setHintTextColor(Color.GRAY);
+        film.setHint("12");
+        film.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        film.setText(String.valueOf(ShimConfig.filmSeconds(this)));
+        film.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable e) {
+                try {
+                    String t = e.toString().trim();
+                    if (!t.isEmpty()) ShimConfig.setFilmSeconds(BootSettingsActivity.this, Integer.parseInt(t));
+                } catch (NumberFormatException ignored) { }
+            }
+        });
+        col.addView(film);
+        col.addView(note("Seconds to wait after Cocoon appears on a real boot, so its intro film plays "
+                + "all the way through before the welcome screens come up. Time the film once and set it here; "
+                + "a second or two over is better than landing on top of it. Boot the unit to test \u2014 "
+                + "this wait doesn't apply to the wake-up debug toggle."));
 
         // headline
         col.addView(title("Headline", 16));
