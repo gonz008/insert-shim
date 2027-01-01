@@ -1,9 +1,3 @@
-.gradle/
+*.apk
 build/
-app/build/
-local.properties
-*.jks
-*.keystore
-.idea/
-__pycache__/
-*.pyc
+.gradle/
